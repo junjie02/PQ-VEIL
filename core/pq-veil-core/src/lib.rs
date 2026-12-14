@@ -1,9 +1,12 @@
+pub mod auth_tree;
 pub mod error;
 pub mod hash;
 pub mod identity;
 pub mod image;
 pub mod layout;
+pub mod lch;
 pub mod ops;
+pub mod protocol;
 pub mod sig;
 pub mod tree;
 
@@ -283,5 +286,85 @@ mod tests {
         let tree = ContentTree::build(img_id, &padded).unwrap();
         let proof = tree.merkle_proof(0).unwrap();
         ContentTree::verify_merkle_proof(&img_id, &tree.root(), &padded.extract_leaf(0).unwrap(), &proof).unwrap();
+    }
+
+    #[test]
+    fn lch_hash_adapt_and_repeated_20_edits_stability() {
+        use crate::hash::DOMAIN_CH_TAG;
+        use crate::lch::{LchKeyPair, LchParams, LchRandomness};
+
+        let params = LchParams::fast_test();
+        let kp = LchKeyPair::generate(params.clone()).unwrap();
+        let tag = hash_tagged(DOMAIN_CH_TAG, &[b"img-1", b"policy-1", b"path-0-1"]);
+
+        let mut cur_msg = hash_tagged(b"TEST:block", &[b"original-leaf-pixels"]);
+        let mut cur_r = LchRandomness::sample_initial(&params).unwrap();
+        let initial_digest = kp.pk.hash(&tag, &cur_msg, &cur_r).unwrap();
+        let initial_len = cur_r.r.len();
+
+        let mut max_norm_sq = cur_r.norm_sq();
+        // Perform 20 consecutive adaptations on the SAME leaf
+        for step in 1..=20u32 {
+            let next_msg = hash_tagged(b"TEST:block", &[b"edited-leaf", &step.to_le_bytes()]);
+            let next_r = kp
+                .sk
+                .adapt(&kp.pk, &tag, &cur_msg, &cur_r, &next_msg)
+                .unwrap();
+
+            // Length must remain strictly constant (no opening material accumulation)
+            assert_eq!(next_r.r.len(), initial_len);
+            // Norm must stay strictly within beta^2
+            assert!(next_r.norm_sq() <= params.beta_sq);
+            max_norm_sq = max_norm_sq.max(next_r.norm_sq());
+
+            // Proposal Eq. (1): CH(pk, tag, H(B); r) == CH(pk, tag, H(B'); r')
+            let adapted_digest = kp.pk.hash(&tag, &next_msg, &next_r).unwrap();
+            assert_eq!(adapted_digest, initial_digest);
+
+            cur_msg = next_msg;
+            cur_r = next_r;
+        }
+        assert!(max_norm_sq <= params.beta_sq);
+    }
+
+    #[test]
+    fn lch_counterexamples_cross_tag_norm_and_tamper_rejected() {
+        use crate::hash::DOMAIN_CH_TAG;
+        use crate::lch::{LchKeyPair, LchParams, LchRandomness};
+
+        let params = LchParams::fast_test();
+        let kp = LchKeyPair::generate(params.clone()).unwrap();
+        let tag_a = hash_tagged(DOMAIN_CH_TAG, &[b"img-1", b"path-0"]);
+        let tag_b = hash_tagged(DOMAIN_CH_TAG, &[b"img-1", b"path-1"]);
+
+        let msg_old = hash_tagged(b"TEST:block", &[b"old"]);
+        let msg_new = hash_tagged(b"TEST:block", &[b"new"]);
+        let r_old = LchRandomness::sample_initial(&params).unwrap();
+        let digest_a = kp.pk.hash(&tag_a, &msg_old, &r_old).unwrap();
+
+        // Counterexample 1: Tampered message without adaptation changes digest
+        let digest_tampered = kp.pk.hash(&tag_a, &msg_new, &r_old).unwrap();
+        assert_ne!(digest_tampered, digest_a);
+
+        // Counterexample 2: Cross-tag / cross-position replay produces different digest
+        let r_adapted = kp.sk.adapt(&kp.pk, &tag_a, &msg_old, &r_old, &msg_new).unwrap();
+        let digest_cross_tag = kp.pk.hash(&tag_b, &msg_new, &r_adapted).unwrap();
+        assert_ne!(digest_cross_tag, digest_a);
+
+        // Counterexample 3: Forged oversized randomness exceeds norm bound beta
+        let oversized = LchRandomness {
+            r: vec![10_000; params.m()],
+        };
+        assert!(matches!(
+            kp.pk.hash(&tag_a, &msg_old, &oversized),
+            Err(PqVeilError::LchNormExceeded { .. })
+        ));
+
+        // Counterexample 4: Truncated randomness rejected without panic
+        let truncated = LchRandomness { r: vec![0; 10] };
+        assert!(matches!(
+            kp.pk.hash(&tag_a, &msg_old, &truncated),
+            Err(PqVeilError::LchError(_))
+        ));
     }
 }

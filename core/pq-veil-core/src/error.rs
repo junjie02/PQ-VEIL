@@ -38,6 +38,27 @@ pub enum PqVeilError {
 
     #[error("identity verification failed: {0}")]
     InvalidIdentity(String),
+
+    #[error("lattice chameleon hash randomness norm exceeded bound: norm_sq={norm_sq} > max_sq={max_sq}")]
+    LchNormExceeded { norm_sq: u128, max_sq: u128 },
+
+    #[error("lattice chameleon hash error: {0}")]
+    LchError(String),
+
+    #[error("authorization policy violation: {0}")]
+    PolicyViolation(String),
+
+    #[error("transaction binding mismatch: {0}")]
+    BindingMismatch(String),
+
+    #[error("stable authorization root mismatch")]
+    AuthRootMismatch,
+
+    #[error("concrete content root mismatch: {0}")]
+    ContentRootMismatch(String),
+
+    #[error("missing or incomplete authentication material: {0}")]
+    IncompleteMaterial(String),
 }
 
 pub type Result<T> = std::result::Result<T, PqVeilError>;
