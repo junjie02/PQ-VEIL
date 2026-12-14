@@ -1,0 +1,35 @@
+# OS & Editor
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Rust
+/target/
+**/target/
+Cargo.lock
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Web
+node_modules/
+dist/
+.next/
+*.log
+
+# Experiment artifacts & large local datasets
+bench/results/raw/
+data/local/
+diffs/
+review-tasks/
+review-output/
+*.png
+*.jpg
+*.jpeg
+*.bmp
+!docs/assets/*.png

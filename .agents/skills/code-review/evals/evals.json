@@ -1,0 +1,29 @@
+{
+  "skill_name": "code-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我刚提交了一个 PR，改了几个 React 组件，能帮我 code review 一下吗？diffs/raw.diff 已经生成好了",
+      "expected_output": "触发 code-review skill，执行 Phase 0-5 流程：split diffs → 检查 task.log → 批量 spawn subtasks → 等待完成 → merge 结果 → 报告 summary",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "帮我看看我这次的代码改动有没有问题，review-tasks/task.log 里有 5 个文件待审",
+      "expected_output": "触发 code-review skill，跳过 Phase 0（task.log 已存在），从 Phase 1 count 开始，批量 spawn subtasks 进行并行评审",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "上次评审被打断了，有几个文件没跑完，帮我继续完成评审",
+      "expected_output": "触发 code-review skill 的 resumability 特性，Phase 1 会显示 Running > 0 的遗留任务，需要用户决定是否把 running 改回 pending，然后继续 Phase 2 处理剩余 pending 任务",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "帮我 review 一下这个 fe-cms 的 PR，diffs/raw.diff 已经好了，代码规范检查也要做",
+      "expected_output": "Step 0 检测到 code-validation skill，设置 VALIDATION_SKILL_PATH；subtask 在 Step 2.5 加载 validators/common/RULES.md 和 validators/fe-cms/RULES.md，review 结果中的规范违反项用 [validation] 前缀标注在 comment 字段",
+      "files": []
+    }
+  ]
+}

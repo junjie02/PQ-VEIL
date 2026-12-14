@@ -1,0 +1,13 @@
+[package]
+name = "pq-veil-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Core post-quantum quadtree region authorization engine for PQ-VEIL"
+
+[dependencies]
+fips204 = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+sha2 = "0.10"
+thiserror = "2.0"
