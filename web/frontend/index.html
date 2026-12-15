@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PQ-VEIL · 后量子图像区域授权与可验证编辑平台</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">PQ</div>
+      <div>
+        <h1>PQ-VEIL <span class="ver-badge">Schema v1.0</span></h1>
+        <p class="subtitle">Post-Quantum Verifiable Editing for Image Local-regions</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span class="pill pill-ok">Phase 1: 后量子区域授权 ✓</span>
+      <span class="pill pill-reserved" title="VersionedEditBundle.proof_payload 已预留 Phase2ZkProof 接口">Phase 2: ZKP 后端 [接口已预留]</span>
+      <span class="pill pill-reserved" title="VerifyMode.cached_incremental 已预留接口">Phase 3: 增量验证 [接口已预留]</span>
+      <span class="pill pill-mono" id="ca-fp">CA: 加载中...</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="identities">① 身份分发中心 (CA)</button>
+    <button class="tab-btn" data-tab="issuer">② 授权者工作台 (Issuer)</button>
+    <button class="tab-btn" data-tab="editor">③ 离线编辑与平台净化 (Editor → Sanitizer)</button>
+    <button class="tab-btn" data-tab="verifier">④ 验证者与安全反例实验 (Verifier)</button>
+  </nav>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="container">
+    <!-- TAB 1: Identity Authority -->
+    <section id="tab-identities" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>签发新的 ML-DSA-65 身份</h2>
+          <p class="hint">平台 CA 使用 NIST FIPS 204 ML-DSA-65 签发身份证书；编辑者可下载离线私钥包在本地独立签名。</p>
+          <div class="form-row">
+            <label>用户标识 (user_id)</label>
+            <input type="text" id="id-user-input" placeholder="例如：editor_charlie 或 issuer_news" />
+          </div>
+          <div class="form-row">
+            <label>角色 (Role)</label>
+            <select id="id-role-select">
+              <option value="Editor">Editor（离线编辑者）</option>
+              <option value="Issuer">Issuer（图像授权者）</option>
+              <option value="Sanitizer">Sanitizer（平台净化服务）</option>
+              <option value="Verifier">Verifier（验证者）</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btn-issue-id">签发 ML-DSA-65 身份证书</button>
+          <div id="issued-sk-box" class="result-box hidden">
+            <div class="row-between">
+              <strong>刚签发的离线私钥包</strong>
+              <button class="btn btn-sm" id="btn-download-sk">下载离线私钥 JSON</button>
+            </div>
+            <pre id="issued-sk-preview" class="code-block"></pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h2>平台已注册身份列表</h2>
+            <button class="btn btn-sm" id="btn-refresh-ids">刷新</button>
+          </div>
+          <p class="hint">系统已预置 4 个演示角色（医院授权者、两位编辑者 Alice/Bob、平台净化服务），可直接开始实验。</p>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>user_id</th>
+                <th>角色</th>
+                <th>公钥指纹</th>
+                <th>公钥长度</th>
+              </tr>
+            </thead>
+            <tbody id="identities-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Issuer Workbench -->
+    <section id="tab-issuer" class="tab-panel">
+      <div class="grid-2-wide">
+        <div class="card">
+          <div class="row-between">
+            <h2>图像加载与四叉树区域框选</h2>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-accent" id="btn-load-sample">加载内置 128×128 测试样图</button>
+              <label class="btn btn-sm file-label">
+                上传本地图片
+                <input type="file" id="issuer-file-input" accept="image/png,image/jpeg" hidden />
+              </label>
+            </div>
+          </div>
+          <p class="hint">在画布上<strong>按住鼠标左键拖拽</strong>即可框选当前规则的授权区域；系统实时叠绘四叉树网格（<span class="legend-green">绿=完整可编辑叶块</span>，<span class="legend-yellow">黄=边界掩码叶块</span>）。</p>
+          <div class="canvas-wrap">
+            <canvas id="issuer-canvas" width="384" height="384"></canvas>
+          </div>
+          <div class="canvas-meta" id="issuer-canvas-meta">请先点击「加载内置 128×128 测试样图」或上传图片</div>
+        </div>
+
+        <div class="card">
+          <h2>配置区域策略并签发 <code>AuthCert</code></h2>
+          <div class="form-grid">
+            <div class="form-row">
+              <label>图像名称</label>
+              <input type="text" id="auth-title" value="医疗脱敏演示图" />
+            </div>
+            <div class="form-row">
+              <label>原始授权者 (Issuer)</label>
+              <select id="auth-issuer-select"></select>
+            </div>
+            <div class="form-row">
+              <label>四叉树叶块尺寸 (block_size)</label>
+              <select id="auth-block-size">
+                <option value="8">8 × 8</option>
+                <option value="16" selected>16 × 16（推荐）</option>
+                <option value="32">32 × 32</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>格基 LCH 参数档位</label>
+              <select id="auth-lch-profile">
+                <option value="fast_test" selected>fast_test (n=32, m=512, 极速演示)</option>
+                <option value="standard">standard (n=64, m=1152, 标准基准)</option>
+              </select>
+            </div>
+          </div>
+
+          <hr class="divider" />
+          <h3>添加编辑者区域权限规则 (<code>EditorRule</code>)</h3>
+          <div class="form-grid">
+            <div class="form-row">
+              <label>目标编辑者 (Editor)</label>
+              <select id="rule-editor-select"></select>
+            </div>
+            <div class="form-row">
+              <label>允许操作与参数上限</label>
+              <div class="checkbox-row">
+                <label><input type="checkbox" id="op-allow-blur" checked /> BoxBlur (max_r=<input type="number" id="op-max-radius" value="2" min="1" max="16" class="tiny-num" />)</label>
+                <label><input type="checkbox" id="op-allow-redact" /> Redact</label>
+                <label><input type="checkbox" id="op-allow-mosaic" /> Mosaic (max_cell=<input type="number" id="op-max-cell" value="8" min="2" max="32" class="tiny-num" />)</label>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid-4">
+            <div class="form-row"><label>x0</label><input type="number" id="rule-x0" value="12" min="0" /></div>
+            <div class="form-row"><label>y0</label><input type="number" id="rule-y0" value="12" min="0" /></div>
+            <div class="form-row"><label>x1</label><input type="number" id="rule-x1" value="60" min="1" /></div>
+            <div class="form-row"><label>y1</label><input type="number" id="rule-y1" value="60" min="1" /></div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-sm" id="btn-add-rule">+ 添加该条规则</button>
+            <button class="btn btn-sm" id="btn-add-dual-preset">一键载入双编辑者预设 (Alice 模糊 + Bob 遮挡)</button>
+            <button class="btn btn-sm btn-danger" id="btn-clear-rules">清空规则</button>
+          </div>
+
+          <ul id="rules-list" class="rule-list"></ul>
+
+          <button class="btn btn-primary btn-full" id="btn-sign-auth">签发来源与区域授权凭证 (SignAuth)</button>
+
+          <div id="sign-auth-result" class="result-box hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Offline Editor & Platform Sanitizer -->
+    <section id="tab-editor" class="tab-panel">
+      <div class="card toolbar-card">
+        <div class="row-between">
+          <div class="inline-field">
+            <label><strong>选择已授权图像：</strong></label>
+            <select id="editor-image-select"></select>
+          </div>
+          <button class="btn btn-sm" id="btn-refresh-images-editor">刷新列表</button>
+        </div>
+      </div>
+
+      <div class="grid-2-wide">
+        <!-- Left: Offline Editor -->
+        <div class="card">
+          <h2>① 编辑者离线端（生成 <code>EditBundle</code>）</h2>
+          <p class="hint">虚线框为各编辑者获准区域。请在画布上拖拽框选本次实际要编辑的范围（<strong>故意框超界或选超限参数可用于测试越权拦截</strong>）。</p>
+          <div class="canvas-wrap">
+            <canvas id="editor-canvas" width="384" height="384"></canvas>
+          </div>
+          <div class="form-grid">
+            <div class="form-row">
+              <label>当前编辑者身份</label>
+              <select id="offline-editor-select"></select>
+            </div>
+            <div class="form-row">
+              <label>编辑操作 (<code>EditOp</code>)</label>
+              <select id="offline-op-type">
+                <option value="BoxBlur">BoxBlur（确定性整数均值模糊）</option>
+                <option value="Redact">Redact（像素遮挡）</option>
+                <option value="Mosaic">Mosaic（确定性整数马赛克）</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid" id="offline-op-param-row">
+            <div class="form-row">
+              <label id="offline-param-label">模糊半径 radius</label>
+              <input type="number" id="offline-param-val" value="2" min="1" max="32" />
+            </div>
+            <div class="form-row">
+              <label>本次编辑区域 (x0, y0, x1, y1)</label>
+              <div class="inline-4">
+                <input type="number" id="edit-x0" value="16" min="0" />
+                <input type="number" id="edit-y0" value="16" min="0" />
+                <input type="number" id="edit-x1" value="56" min="1" />
+                <input type="number" id="edit-y1" value="56" min="1" />
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full" id="btn-create-bundle">离线执行编辑并签名打包 (CreateEditBundle)</button>
+
+          <div id="bundle-preview-box" class="result-box hidden">
+            <div class="row-between">
+              <strong>离线材料包已生成 (<code>VersionedEditBundle v1.0</code>)</strong>
+              <button class="btn btn-sm" id="btn-download-bundle">下载 Bundle JSON</button>
+            </div>
+            <div class="preview-pair">
+              <div>
+                <div class="mini-label">离线编辑结果预览</div>
+                <img id="bundle-preview-img" class="thumb-img" alt="edited preview" />
+              </div>
+              <div id="bundle-meta" class="meta-col"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Platform Sanitizer -->
+        <div class="card">
+          <h2>② 平台净化服务（验证并格基适配 <code>SanitizeEdit</code>）</h2>
+          <p class="hint">平台接收离线打包的 <code>EditBundle</code>，核验身份/策略/边界/证明占位后，利用 MP12-LCH 陷门适配受影响叶块，确保稳定授权根 <strong>R_auth 严格不变</strong>。</p>
+
+          <div class="btn-group" style="margin-bottom: 12px;">
+            <button class="btn btn-accent" id="btn-submit-bundle">提交左侧材料包执行净化</button>
+            <label class="btn btn-sm file-label">
+              导入外部 Bundle JSON 提交
+              <input type="file" id="import-bundle-file" accept="application/json" hidden />
+            </label>
+          </div>
+
+          <div id="sanitize-result-box" class="result-box hidden"></div>
+
+          <hr class="divider" />
+          <h3>当前图像版本链与双根演进</h3>
+          <div id="chain-roots-box" class="roots-panel"></div>
+          <div id="steps-timeline" class="timeline"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Verifier & Security Counterexamples -->
+    <section id="tab-verifier" class="tab-panel">
+      <div class="card toolbar-card">
+        <div class="row-between">
+          <div class="inline-field">
+            <label><strong>选择待验证图像：</strong></label>
+            <select id="verifier-image-select"></select>
+          </div>
+          <button class="btn btn-sm" id="btn-refresh-images-verifier">刷新列表</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>独立验证者核验 (<code>VerifyAuth</code>)</h2>
+          <div class="compare-pair">
+            <div>
+              <div class="mini-label">原始授权图像 (R_orig)</div>
+              <img id="verify-orig-img" class="thumb-img-lg" alt="original" />
+            </div>
+            <div>
+              <div class="mini-label">当前最新发布图像 (R_current)</div>
+              <img id="verify-curr-img" class="thumb-img-lg" alt="current" />
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-top: 14px;">
+            <div class="form-row">
+              <label>验证模式 (<code>VerifyMode</code>)</label>
+              <select id="verify-mode-select">
+                <option value="full" selected>Full（首次完整验证 · Phase 1 已启用）</option>
+                <option value="cached_incremental">CachedIncremental（可信缓存增量验证 · Phase 3 预留）</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>安全反例注入实验 (仅内存模拟，不破坏真实状态)</label>
+              <select id="verify-fault-select">
+                <option value="none" selected>无注入（正常完整验证）</option>
+                <option value="tamper_immutable_pixel">反例 1：篡改不可编辑区 1 个像素 (1-bit LSB)</option>
+                <option value="tamper_boundary_readonly_pixel">反例 2：篡改边界掩码叶块内 1 个只读像素</option>
+                <option value="swap_leaf_randomness">反例 3：跨位置互换两个可编辑叶块的 LCH 随机量</option>
+                <option value="skip_intermediate_step">反例 4：跳过中间编辑步骤（破坏版本链连续性）</option>
+                <option value="drop_edit_chain">反例 5：丢弃编辑链（拿编辑后图像冒充原图）</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="btn-run-verify">执行密码学验证 (VerifyAuth)</button>
+        </div>
+
+        <div class="card">
+          <h2>验证判定结果与密码学详情</h2>
+          <div id="verify-verdict-box" class="verdict-placeholder">
+            选择图像并点击「执行密码学验证」查看三类确定性判定（<code>VerifiedOriginal</code> / <code>VerifiedEdited</code> / <code>IncompleteOrInvalid</code>）。
+          </div>
+          <hr class="divider" />
+          <h3>实验快捷对照清单</h3>
+          <ul class="checklist">
+            <li><strong>正向测试 A</strong>：刚签发 <code>AuthCert</code> 后立即验证 → 应判定为 <code>VerifiedOriginal</code>。</li>
+            <li><strong>正向测试 B</strong>：Alice 局部模糊 + Bob 局部遮挡（连续 2 次编辑，原授权者全程不参与）→ <code>R_auth</code> 严格不变，判定为 <code>VerifiedEdited (edit_count=2)</code>。</li>
+            <li><strong>反例测试 C</strong>：在 Tab ③ 故意框选越界区域或参数超限（如 <code>radius=5</code>）→ 净化阶段立即拦截并报 <code>POLICY_VIOLATION</code>。</li>
+            <li><strong>反例测试 D</strong>：在 Tab ④ 依次选择 5 种内存注入反例 → 全部被判定为 <code>IncompleteOrInvalid</code> 并给出精确密码学错误码。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
