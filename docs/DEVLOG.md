@@ -9,8 +9,9 @@
 
 - **当前阶段**：**阶段一（研究内容一：M1.1 ~ M1.7）已全部圆满完成！准备进入阶段二（研究内容二：ZKP 编辑合法性证明）**
 - **最新进度**：
-  - 优化 `lch.rs` 离散高斯采样为 `OsRng` 单次取熵 + 用户态 ChaCha12 CSPRNG，实现 `SignAuth` 提速 ~38×、`SanitizeEdit` 提速 ~23×；
-  - 完成 **M1.6** 全套 5 组定量对照与消融实验（`bench/pq-veil-bench`），原始 CSV 与完整汇总报告归档于 `bench/results/PHASE1_BENCHMARK_REPORT.md`。
+  - 已完成 **M1.7** Web 平台原型 v1（预留 `ProofPayload::Phase2ZkProof` 与 `VerifyMode::CachedIncremental` 向后兼容接口）并通过安全审查；
+  - 优化 `lch.rs` 用户态 ChaCha12 CSPRNG（提速 23–38×），并新增正式 ≥ 128-bit 后量子 SIS 参数 `LchParams::pq_128()`（$n=384, q=2^{22}, m=9216, \delta_0 \approx 1.0038$）；
+  - 完成 **M1.6** 严格 128-bit 控制变量全套 5 组定量实验（零 `0.000` 占位、统一紧凑二进制口径），生成报告 `bench/results/PHASE1_BENCHMARK_REPORT.md` 与 4 张高清矢量 SVG 图表（`bench/results/figures/`）。
 - **下一步动作**：
   - 启动 **阶段二（研究内容二：基于子树复用与块级折叠的图像编辑合法性零知识证明）** — **M2.1**：设计并实现非折叠联合树关系基线（空间覆盖、只读邻域认证、区域内确定性整数算子约束）。
 
@@ -45,6 +46,8 @@
 | ADR-001 | 2026-12-14 | 系统定名为 **PQ-VEIL**，采用“**核心引擎 (`core/`) + 离线编辑工具 (`cli/`) + Web 平台 (`web/`)**”三层架构 | 核心协议与密码学组件独立成库，论文实验、离线客户端与 Web 后端复用同一套代码，避免两套语义偏差。 |
 | ADR-002 | 2026-12-14 | 先完成纯核心库协议闭环与测试，再封装 Web 平台交互 | 避免底层数据结构或密码参数调整导致前后端重复返工。 |
 | ADR-003 | 2026-12-14 | 拟定核心层使用 Rust，图像处理与论文绘图辅助使用 Python | 与开题报告 5.2 节工具栈（Rust / arkworks / Nova / Spartan / Python / OpenCV / Pillow）保持一致，便于研究内容二无缝对接 ZK 生态。 |
+| ADR-004 | 2026-12-15 | Web 平台采用 Rust `axum` 单二进制托管原生前端，API 统一 `/api/v1` + `schema_version: "1.0"`，预留 `ProofPayload::Phase2ZkProof` 与 `VerifyMode::CachedIncremental`（Fail-Closed） | 零 Node.js 依赖、一键可运行，且确保阶段二接入 ZKP 与阶段三接入缓存增量验证时完全向后兼容。 |
+| ADR-005 | 2026-12-15 | 论文正式基准测试统一使用 ≥ 128-bit 后量子 SIS 参数 `LchParams::pq_128()`（$n=384, q=2^{22}, m=9216$），并与同四叉树壳子的 P-256 基线、同参数线性分块基线严格控制变量对比 | 避免拿轻量演示参数（$n=32/64$）与 128-bit 经典曲线做不公平性能对比，保证论文数据经得起格密码盲审检验。 |
 
 ---
 
@@ -63,7 +66,16 @@
   - 完成 M1.4：纯 Rust 实现基于 MP12 标签格陷门（$\mathbf{A}_{\text{tag}} = [\bar{\mathbf{A}} \mid h_{\text{tag}}\mathbf{G} - \bar{\mathbf{A}}\mathbf{R}]$）的格基变色龙哈希 `lch.rs`，提供 `fast_test / standard / high_security` 三档参数与私钥 Drop 清零，通过 20 次连续适配稳定性与 4 类安全反例测试（共 11 项测试全过，0 警告）。
   - 完成 M1.5：实现稳定授权根 `auth_tree.rs` 与四方完整协议闭环 `protocol.rs`（多编辑者区域并集 + 像素级权限子集检查 + 操作参数上限 + 四字段事务绑定 + 三类验证判定），新增集成测试 `tests/protocol_security.rs` 覆盖多编辑者连续编辑与全部安全反例，13 项测试全部通过（0 警告）。
   - 执行第二轮 `code-review` 并修复 3 项发现（`LchParams::validate` 上限与溢出检查防 DoS、禁止空编辑区域与链内重复 `req_id`/`receipt_id` 重放、`policy_id` 完整覆盖高斯参数），补充对应安全回归断言，全部测试通过。
-  - 完成 M1.7：实现 Web 平台原型 v1（`web/pq-veil-server` + `web/frontend/`），覆盖身份分发、四叉树拖拽框选授权、离线编辑打包与平台净化、验证者与 5 类安全反例注入，预留 Phase 2 ZKP（`ProofPayload::Phase2ZkProof`）与 Phase 3 增量验证（`VerifyMode::CachedIncremental`）接口；完成 Web 代码审查并修复 XSS 转义、空规则校验与未启用 ZKP 接口 Fail-Closed 拦截。
-  - 完成 M1.6：优化 `lch.rs` 用户态 ChaCha12 CSPRNG（提速 23–38×）；构建 `bench/pq-veil-bench` 并完成全部 5 组定量对照与消融实验（Apple M2, `--release`），原始 CSV 与论文级汇总报告已归档至 `bench/results/PHASE1_BENCHMARK_REPORT.md`。阶段一（M1.1–M1.7）全部闭环完成。
-- **待确认事项**：
-  - 选择下一步优先级：先做 M1.6（论文对照与消融 benchmark）还是先做 M1.7（Web 平台原型 v1 + 离线 CLI）。
+
+### 2026-12-15
+- **完成内容**：
+  - 完成 **M1.7**：实现 Web 平台原型 v1（`web/pq-veil-server` + `web/frontend/`），覆盖身份分发、四叉树拖拽框选授权、离线编辑打包与平台净化、验证者与 5 类安全反例注入，预留 Phase 2 ZKP（`ProofPayload::Phase2ZkProof`）与 Phase 3 增量验证（`VerifyMode::CachedIncremental`）接口；完成 Web 代码审查并修复 XSS 转义、空规则校验与未启用 ZKP 接口 Fail-Closed 拦截。
+  - 性能优化：将 `lch.rs` 离散高斯采样由逐次 `OsRng` 系统调用优化为单次 `OsRng` 取 32B 熵驱动的用户态 ChaCha12 CSPRNG（`SignAuth` 提速 ~38×，`SanitizeEdit` 提速 ~23×）。
+  - 完成 **M1.6（严格 128-bit 严谨版）**：
+    - 在 `lch.rs` 新增正式 ≥ 128-bit 后量子 SIS 参数 `LchParams::pq_128()`（$n=384, k=22, m=9216, \beta=5884.85, 2\beta/q=0.00281, \delta_0 \approx 1.0038$）及紧凑二进制体积统计；
+    - 重构 `bench/pq-veil-bench` 严格控制变量：B2（P-256 EC-CH）补齐完整四叉树双根与 ML-DSA 验签壳子，B3（一维线性分块）补齐完整实测消除所有 `0.000` 占位；
+    - 跑完全部 5 组实验并归档原始 CSV 与汇总报告 `bench/results/PHASE1_BENCHMARK_REPORT.md`；
+    - 编写零依赖纯 Python 绘图脚本 `scripts/plot_phase1.py`，生成 4 张论文出版级矢量 SVG 图表（`bench/results/figures/fig1..fig4.svg`）。
+  - **阶段一（研究内容一：M1.1 ~ M1.7）全部闭环完成并归档至 GitHub。**
+- **下一步计划**：
+  - 启动 **阶段二（研究内容二）— M2.1**：设计 `docs/SPEC_PHASE2.md`，选定 ZKP 证明后端，实现非折叠联合树关系基线（空间覆盖、只读邻域认证、确定性整数像素算子约束）。
