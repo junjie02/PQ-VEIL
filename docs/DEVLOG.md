@@ -76,6 +76,7 @@
     - 重构 `bench/pq-veil-bench` 严格控制变量：B2（P-256 EC-CH）补齐完整四叉树双根与 ML-DSA 验签壳子，B3（一维线性分块）补齐完整实测消除所有 `0.000` 占位；
     - 跑完全部 5 组实验并归档原始 CSV 与汇总报告 `bench/results/PHASE1_BENCHMARK_REPORT.md`；
     - 编写零依赖纯 Python 绘图脚本 `scripts/plot_phase1.py`，生成 4 张论文出版级矢量 SVG 图表（`bench/results/figures/fig1..fig4.svg`）。
+  - **Module-SIS 升级**：新增 `core/pq-veil-core/src/mlch.rs`（$R_q = \mathbb{Z}_{2^{22}}[X]/(X^{256}+1), d=2 \Rightarrow n_{\text{eff}}=512, \delta_0 \approx 1.0028$），同步更新实验 5 与论文式报告 `docs/PHASE1_TECHNICAL_REPORT.md`：相比标准矩阵 SIS，`KeyGen` 提速 **7,506×**（`1.1 ms`）、公钥缩小 **150×**（`69.0 KB`）、`SanitizeEdit` 提速 **2.70×**（`445.3 ms`）、`Verify` 降至 **`65.2 ms`**。
   - **阶段一（研究内容一：M1.1 ~ M1.7）全部闭环完成并归档至 GitHub。**
 - **下一步计划**：
   - 启动 **阶段二（研究内容二）— M2.1**：设计 `docs/SPEC_PHASE2.md`，选定 ZKP 证明后端，实现非折叠联合树关系基线（空间覆盖、只读邻域认证、确定性整数像素算子约束）。

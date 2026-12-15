@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="980" height="440" viewBox="0 0 980 440">
 <rect width="980" height="440" fill="#ffffff"/>
 <style>text { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', Arial, sans-serif; fill: #0f172a; } .title { font-size: 16px; font-weight: 700; } .sub { font-size: 13px; font-weight: 600; fill: #1e293b; } .axis { font-size: 11px; fill: #475569; } .val { font-size: 10px; font-weight: 600; } .legend { font-size: 11px; fill: #334155; }</style>
-<text x="490.0" y="28" text-anchor="middle" class="title">实验 5：严格 128-bit 同安全强度控制变量基线对照 (512×512, b=32, 10% 编辑区域)</text>
+<text x="490.0" y="28" text-anchor="middle" class="title">实验 5：严格 ≥128-bit 同安全强度控制变量基线对照 (512×512, b=32, 10% 编辑区域)</text>
 <text x="270.0" y="63" text-anchor="middle" class="sub">(a) 授权签发 (SignAuth) 与验证 (VerifyAuth) 耗时</text>
 <line x1="75" y1="330.0" x2="465" y2="330.0" stroke="#e2e8f0" stroke-width="1"/>
 <text x="67" y="334.0" text-anchor="end" class="axis">0</text>
@@ -18,40 +18,47 @@
 <line x1="75" y1="75" x2="75" y2="330" stroke="#334155" stroke-width="1.4"/>
 <line x1="75" y1="330" x2="465" y2="330" stroke="#334155" stroke-width="1.4"/>
 <text x="75.0" y="348" text-anchor="middle" class="axis"></text>
-<text x="205.0" y="348" text-anchor="middle" class="axis"></text>
-<text x="335.0" y="348" text-anchor="middle" class="axis"></text>
+<text x="172.5" y="348" text-anchor="middle" class="axis"></text>
+<text x="270.0" y="348" text-anchor="middle" class="axis"></text>
+<text x="367.5" y="348" text-anchor="middle" class="axis"></text>
 <text x="465.0" y="348" text-anchor="middle" class="axis"></text>
 <text x="270.0" y="376" text-anchor="middle" class="axis" font-weight="600">对比方案</text>
 <text x="29" y="202.5" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 29 202.5)">耗时 (ms)</text>
-<rect x="93.8" y="326.5" width="28" height="3.5" fill="#1d4ed8" rx="3"/>
-<text x="107.8" y="321.5" text-anchor="middle" class="val" fill="#1d4ed8">2.7</text>
-<rect x="125.8" y="327.1" width="28" height="2.9" fill="#059669" rx="3"/>
-<text x="139.8" y="322.1" text-anchor="middle" class="val" fill="#059669">2.3</text>
-<text x="123.8" y="346" text-anchor="middle" class="axis">B1</text>
-<text x="123.8" y="359" text-anchor="middle" class="axis">纯ML-DSA</text>
-<rect x="191.2" y="311.7" width="28" height="18.3" fill="#1d4ed8" rx="3"/>
-<text x="205.2" y="306.7" text-anchor="middle" class="val" fill="#1d4ed8">14.3</text>
-<rect x="223.2" y="311.6" width="28" height="18.4" fill="#059669" rx="3"/>
-<text x="237.2" y="306.6" text-anchor="middle" class="val" fill="#059669">14.5</text>
-<text x="221.2" y="346" text-anchor="middle" class="axis">B2 (非抗量子)</text>
-<text x="221.2" y="359" text-anchor="middle" class="axis">P-256四叉树</text>
-<rect x="288.8" y="162.9" width="28" height="167.1" fill="#1d4ed8" rx="3"/>
-<text x="302.8" y="157.9" text-anchor="middle" class="val" fill="#1d4ed8">131.0</text>
-<rect x="320.8" y="267.4" width="28" height="62.6" fill="#059669" rx="3"/>
-<text x="334.8" y="262.4" text-anchor="middle" class="val" fill="#059669">49.1</text>
-<text x="318.8" y="346" text-anchor="middle" class="axis">B3 (128-bit PQ)</text>
-<text x="318.8" y="359" text-anchor="middle" class="axis">一维线性分块</text>
-<rect x="386.2" y="101.6" width="28" height="228.4" fill="#1d4ed8" rx="3"/>
-<text x="400.2" y="96.6" text-anchor="middle" class="val" fill="#1d4ed8">179.1</text>
-<rect x="418.2" y="203.4" width="28" height="126.6" fill="#059669" rx="3"/>
-<text x="432.2" y="198.4" text-anchor="middle" class="val" fill="#059669">99.3</text>
-<text x="416.2" y="346" text-anchor="middle" class="axis">PQ-VEIL</text>
-<text x="416.2" y="359" text-anchor="middle" class="axis">(128-bit PQ)</text>
+<rect x="90.0" y="326.6" width="22" height="3.4" fill="#1d4ed8" rx="3"/>
+<text x="101.0" y="321.6" text-anchor="middle" class="val" fill="#1d4ed8">2.6</text>
+<rect x="116.0" y="327.1" width="22" height="2.9" fill="#059669" rx="3"/>
+<text x="127.0" y="322.1" text-anchor="middle" class="val" fill="#059669">2.3</text>
+<text x="114.0" y="346" text-anchor="middle" class="axis">B1</text>
+<text x="114.0" y="359" text-anchor="middle" class="axis">纯ML-DSA</text>
+<rect x="168.0" y="312.1" width="22" height="17.9" fill="#1d4ed8" rx="3"/>
+<text x="179.0" y="307.1" text-anchor="middle" class="val" fill="#1d4ed8">14.0</text>
+<rect x="194.0" y="312.0" width="22" height="18.0" fill="#059669" rx="3"/>
+<text x="205.0" y="307.0" text-anchor="middle" class="val" fill="#059669">14.1</text>
+<text x="192.0" y="346" text-anchor="middle" class="axis">B2 (非抗量子)</text>
+<text x="192.0" y="359" text-anchor="middle" class="axis">P-256四叉树</text>
+<rect x="246.0" y="166.9" width="22" height="163.1" fill="#1d4ed8" rx="3"/>
+<text x="257.0" y="161.9" text-anchor="middle" class="val" fill="#1d4ed8">127.9</text>
+<rect x="272.0" y="269.6" width="22" height="60.4" fill="#059669" rx="3"/>
+<text x="283.0" y="264.6" text-anchor="middle" class="val" fill="#059669">47.4</text>
+<text x="270.0" y="346" text-anchor="middle" class="axis">B3 (128-bit)</text>
+<text x="270.0" y="359" text-anchor="middle" class="axis">一维StdSIS</text>
+<rect x="324.0" y="104.2" width="22" height="225.8" fill="#1d4ed8" rx="3"/>
+<text x="335.0" y="99.2" text-anchor="middle" class="val" fill="#1d4ed8">177.1</text>
+<rect x="350.0" y="205.0" width="22" height="125.0" fill="#059669" rx="3"/>
+<text x="361.0" y="200.0" text-anchor="middle" class="val" fill="#059669">98.0</text>
+<text x="348.0" y="346" text-anchor="middle" class="axis">PQ-VEIL</text>
+<text x="348.0" y="359" text-anchor="middle" class="axis">StdSIS</text>
+<rect x="402.0" y="106.3" width="22" height="223.7" fill="#1d4ed8" rx="3"/>
+<text x="413.0" y="101.3" text-anchor="middle" class="val" fill="#1d4ed8">175.4</text>
+<rect x="428.0" y="246.8" width="22" height="83.2" fill="#059669" rx="3"/>
+<text x="439.0" y="241.8" text-anchor="middle" class="val" fill="#059669">65.2</text>
+<text x="426.0" y="346" text-anchor="middle" class="axis">PQ-VEIL</text>
+<text x="426.0" y="359" text-anchor="middle" class="axis">M-SIS(推荐)</text>
 <line x1="90" y1="88" x2="110" y2="88" stroke="#1d4ed8" stroke-width="2.4"/>
 <text x="116" y="92" class="legend">SignAuth 授权签发 (ms)</text>
 <line x1="90" y1="106" x2="110" y2="106" stroke="#059669" stroke-width="2.4"/>
 <text x="116" y="110" class="legend">VerifyAuth 完整验证 (ms)</text>
-<text x="750.0" y="63" text-anchor="middle" class="sub">(b) 编辑重签 / 平台格基净化耗时 (SanitizeEdit)</text>
+<text x="750.0" y="63" text-anchor="middle" class="sub">(b) 编辑重签 / 平台格基净化耗时 (M-SIS 快 2.7×)</text>
 <line x1="555" y1="330.0" x2="945" y2="330.0" stroke="#e2e8f0" stroke-width="1"/>
 <text x="547" y="334.0" text-anchor="end" class="axis">0</text>
 <line x1="555" y1="279.0" x2="945" y2="279.0" stroke="#e2e8f0" stroke-width="1"/>
@@ -67,25 +74,30 @@
 <line x1="555" y1="75" x2="555" y2="330" stroke="#334155" stroke-width="1.4"/>
 <line x1="555" y1="330" x2="945" y2="330" stroke="#334155" stroke-width="1.4"/>
 <text x="555.0" y="348" text-anchor="middle" class="axis"></text>
-<text x="685.0" y="348" text-anchor="middle" class="axis"></text>
-<text x="815.0" y="348" text-anchor="middle" class="axis"></text>
+<text x="652.5" y="348" text-anchor="middle" class="axis"></text>
+<text x="750.0" y="348" text-anchor="middle" class="axis"></text>
+<text x="847.5" y="348" text-anchor="middle" class="axis"></text>
 <text x="945.0" y="348" text-anchor="middle" class="axis"></text>
 <text x="750.0" y="376" text-anchor="middle" class="axis" font-weight="600">对比方案</text>
 <text x="509" y="202.5" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 509 202.5)">编辑/净化耗时 (ms)</text>
-<rect x="583.8" y="329.5" width="40" height="0.5" fill="#475569" rx="3"/>
-<text x="603.8" y="324.5" text-anchor="middle" class="val" fill="#475569">2.7</text>
-<text x="603.8" y="346" text-anchor="middle" class="axis">B1</text>
-<text x="603.8" y="359" text-anchor="middle" class="axis">纯ML-DSA</text>
-<rect x="681.2" y="326.7" width="40" height="3.3" fill="#d97706" rx="3"/>
-<text x="701.2" y="321.7" text-anchor="middle" class="val" fill="#d97706">17.9</text>
-<text x="701.2" y="346" text-anchor="middle" class="axis">B2 (非抗量子)</text>
-<text x="701.2" y="359" text-anchor="middle" class="axis">P-256四叉树</text>
-<rect x="778.8" y="131.6" width="40" height="198.4" fill="#7c3aed" rx="3"/>
-<text x="798.8" y="126.6" text-anchor="middle" class="val" fill="#7c3aed">1089.0</text>
-<text x="798.8" y="346" text-anchor="middle" class="axis">B3 (128-bit PQ)</text>
-<text x="798.8" y="359" text-anchor="middle" class="axis">一维线性分块</text>
-<rect x="876.2" y="108.2" width="40" height="221.8" fill="#1d4ed8" rx="3"/>
-<text x="896.2" y="103.2" text-anchor="middle" class="val" fill="#1d4ed8">1217.5</text>
-<text x="896.2" y="346" text-anchor="middle" class="axis">PQ-VEIL</text>
-<text x="896.2" y="359" text-anchor="middle" class="axis">(128-bit PQ)</text>
+<rect x="578.0" y="329.5" width="32" height="0.5" fill="#475569" rx="3"/>
+<text x="594.0" y="324.5" text-anchor="middle" class="val" fill="#475569">2.5</text>
+<text x="594.0" y="346" text-anchor="middle" class="axis">B1</text>
+<text x="594.0" y="359" text-anchor="middle" class="axis">纯ML-DSA</text>
+<rect x="656.0" y="326.8" width="32" height="3.2" fill="#d97706" rx="3"/>
+<text x="672.0" y="321.8" text-anchor="middle" class="val" fill="#d97706">17.8</text>
+<text x="672.0" y="346" text-anchor="middle" class="axis">B2 (非抗量子)</text>
+<text x="672.0" y="359" text-anchor="middle" class="axis">P-256四叉树</text>
+<rect x="734.0" y="137.0" width="32" height="193.0" fill="#7c3aed" rx="3"/>
+<text x="750.0" y="132.0" text-anchor="middle" class="val" fill="#7c3aed">1059.5</text>
+<text x="750.0" y="346" text-anchor="middle" class="axis">B3 (128-bit)</text>
+<text x="750.0" y="359" text-anchor="middle" class="axis">一维StdSIS</text>
+<rect x="812.0" y="111.3" width="32" height="218.7" fill="#dc2626" rx="3"/>
+<text x="828.0" y="106.3" text-anchor="middle" class="val" fill="#dc2626">1200.8</text>
+<text x="828.0" y="346" text-anchor="middle" class="axis">PQ-VEIL</text>
+<text x="828.0" y="359" text-anchor="middle" class="axis">StdSIS</text>
+<rect x="890.0" y="248.9" width="32" height="81.1" fill="#059669" rx="3"/>
+<text x="906.0" y="243.9" text-anchor="middle" class="val" fill="#059669">445.3</text>
+<text x="906.0" y="346" text-anchor="middle" class="axis">PQ-VEIL</text>
+<text x="906.0" y="359" text-anchor="middle" class="axis">M-SIS(推荐)</text>
 </svg>

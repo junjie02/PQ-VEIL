@@ -16,6 +16,7 @@ use pq_veil_core::identity::{IdentityAuthority, Role};
 use pq_veil_core::image::RgbImage;
 use pq_veil_core::layout::{ImageLayout, QuadPath, RegionMask};
 use pq_veil_core::lch::{LchKeyPair, LchParams};
+use pq_veil_core::mlch::{MlchKeyPair, MlchParams, MlchPublicKey, MlchRandomness};
 use pq_veil_core::ops::{apply_edit, EditOp};
 use pq_veil_core::protocol::{
     create_edit_bundle, derive_img_id, sanitize_edit, sign_auth, verify_auth, EditStep, EditorRule,
@@ -203,6 +204,56 @@ impl ClassicEcCh {
     }
 }
 
+/// Build full quadtree AuthRoot using Module-SIS Tagged MP12-LCH on editable leaves and SHA-256 on immutable leaves.
+fn build_mlch_auth_root(
+    pk: &MlchPublicKey,
+    img_id: &Digest,
+    policy_id: &Digest,
+    region: &RegionMask,
+    padded: &pq_veil_core::image::PaddedImage,
+    rands: &BTreeMap<usize, MlchRandomness>,
+) -> Digest {
+    let depth = padded.layout.depth;
+    let num_leaves = padded.layout.num_leaves();
+    let mut levels: Vec<Vec<Digest>> = vec![Vec::new(); (depth + 1) as usize];
+    let mut leaf_hashes = Vec::with_capacity(num_leaves);
+    for idx in 0..num_leaves {
+        let path = QuadPath::from_leaf_index(idx, depth).unwrap();
+        let block = padded.extract_leaf(idx).unwrap();
+        let kind = &region.leaves[idx];
+        let mask_hash = kind.mask_hash(padded.layout.block_size);
+        let ctx = leaf_context_digest(img_id, policy_id, &path, &mask_hash);
+        let msg_hash = hash_raw_block(&block);
+        let h = if !kind.is_editable_leaf() {
+            hash_tagged(DOMAIN_LEAF_AUTH_FIXED, &[&ctx, &msg_hash])
+        } else {
+            let tag = leaf_ch_tag(img_id, policy_id, &path, &mask_hash);
+            let c = pk.hash(&tag, &msg_hash, &rands[&idx]).unwrap();
+            hash_tagged(DOMAIN_LEAF_AUTH_CH, &[&ctx, &c.to_bytes()])
+        };
+        leaf_hashes.push(h);
+    }
+    levels[depth as usize] = leaf_hashes;
+    for level in (0..depth).rev() {
+        let count = 1usize << (2 * level);
+        let mut cur = Vec::with_capacity(count);
+        let child_level = &levels[(level + 1) as usize];
+        for node_idx in 0..count {
+            let path = QuadPath::from_leaf_index(node_idx, level).unwrap();
+            let base = node_idx * 4;
+            let children = [
+                child_level[base],
+                child_level[base + 1],
+                child_level[base + 2],
+                child_level[base + 3],
+            ];
+            cur.push(AuthTree::hash_internal(&path, &children));
+        }
+        levels[level as usize] = cur;
+    }
+    levels[0][0]
+}
+
 /// Compact binary byte size of an AuthCert (ML-DSA pk + sig + LCH pk + fixed metadata).
 fn compact_auth_cert_bytes(pk_lch_bytes: usize, num_partial_masks: usize, block_size: u32) -> usize {
     let ml_dsa_pk = 1952;
@@ -242,10 +293,13 @@ fn main() {
     let pq128_keygen_ms = t_kg.elapsed().as_secs_f64() * 1000.0;
     println!("  PQ-128 LCH KeyGen: {:.1} ms", pq128_keygen_ms);
 
-    run_exp1_security_matrix(out_dir, &shared_pq128_kp);
-    run_exp2_area_shape_complexity(out_dir);
-    run_exp3_blocksize_resolution(out_dir, &shared_pq128_kp);
-    run_exp4_consecutive_edits(out_dir, &shared_pq128_kp);
+    let only_exp5 = std::env::args().any(|a| a == "--only-exp5");
+    if !only_exp5 {
+        run_exp1_security_matrix(out_dir, &shared_pq128_kp);
+        run_exp2_area_shape_complexity(out_dir);
+        run_exp3_blocksize_resolution(out_dir, &shared_pq128_kp);
+        run_exp4_consecutive_edits(out_dir, &shared_pq128_kp);
+    }
     run_exp5_baseline_comparison(out_dir, &shared_pq128_kp, pq128_keygen_ms);
 
     println!("=== All 5 rigorous experiments completed. Results saved in bench/results/ ===");
@@ -1026,7 +1080,7 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
         editor_cert.clone(),
         &editor_sk,
         &img,
-        region,
+        region.clone(),
         EditOp::BoxBlur { radius: 2 },
     )
     .unwrap();
@@ -1068,7 +1122,7 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
 
     writeln!(
         csv,
-        "PQ_VEIL_PQ128,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_pq128},{:.2}",
+        "PQ_VEIL_StdSIS_PQ128,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_pq128},{:.2}",
         pq128_keygen_ms,
         pq_sign.median_ms,
         pq_san.median_ms,
@@ -1078,20 +1132,105 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
     )
     .unwrap();
 
+    // =========================================================================
+    // PQ-VEIL Module-SIS (Formal >=128-bit M-SIS PQ-128: N=256, d=2 => n_eff=512, q=2^22)
+    // Exact same quadtree dual-root + full CA/Issuer/Editor/Sanitizer ML-DSA-65 verification
+    // + canonical pk.digest() policy binding (70.5 KB pk => <0.1ms hash overhead!)
+    // =========================================================================
+    let msis_params = MlchParams::pq_128();
+    let mut msis_kp = MlchKeyPair::generate(msis_params.clone()).unwrap();
+    let msis_keygen = measure(5, || {
+        msis_kp = MlchKeyPair::generate(msis_params.clone()).unwrap();
+    });
+    let img_id_m = derive_img_id(&issuer_cert.ml_dsa_pk, b"pqveil-msis128", &layout.layout_hash());
+    let policy_id_m = hash_tagged(b"PQVEIL:msis_policy", &[&img_id_m, &msis_kp.pk.digest()]);
+
+    let mut msis_rands: BTreeMap<usize, MlchRandomness> = BTreeMap::new();
+    let mut msis_r_auth = [0u8; 32];
+    let mut msis_cert_sig = issuer_sk.sign(CTX_AUTH_CERT, &msis_r_auth).unwrap();
+    let msis_sign = measure(5, || {
+        let _r_orig = ContentTree::build(img_id_m, &padded_orig).unwrap().root();
+        let _pid = hash_tagged(b"PQVEIL:msis_policy", &[&img_id_m, &msis_kp.pk.digest()]);
+        msis_rands.clear();
+        for &idx in &editable_indices {
+            msis_rands.insert(idx, MlchRandomness::sample_initial(&msis_params).unwrap());
+        }
+        msis_r_auth = build_mlch_auth_root(&msis_kp.pk, &img_id_m, &policy_id_m, &region, &padded_orig, &msis_rands);
+        msis_cert_sig = issuer_sk.sign(CTX_AUTH_CERT, &msis_r_auth).unwrap();
+    });
+
+    let msis_req_msg = hash_tagged(b"PQVEIL:msis_req", &[&msis_r_auth]);
+    let msis_req_sig = editor_sk.sign(CTX_EDIT_REQUEST, &msis_req_msg).unwrap();
+    let mut msis_rands_new = msis_rands.clone();
+    let mut msis_rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &msis_r_auth).unwrap();
+
+    let msis_san = measure(5, || {
+        issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
+        editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
+        san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
+        issuer_cert.ml_dsa_pk.verify(CTX_AUTH_CERT, &msis_r_auth, &msis_cert_sig).unwrap();
+        editor_cert.ml_dsa_pk.verify(CTX_EDIT_REQUEST, &msis_req_msg, &msis_req_sig).unwrap();
+        let _old_r = ContentTree::build(img_id_m, &padded_orig).unwrap().root();
+        let _new_r = ContentTree::build(img_id_m, &padded_new).unwrap().root();
+        msis_rands_new = msis_rands.clone();
+        for &idx in &outcome.write_leaves {
+            let path = QuadPath::from_leaf_index(idx, layout.depth).unwrap();
+            let mh_mask = region.leaves[idx].mask_hash(layout.block_size);
+            let tag = leaf_ch_tag(&img_id_m, &policy_id_m, &path, &mh_mask);
+            let old_m = hash_raw_block(&padded_orig.extract_leaf(idx).unwrap());
+            let new_m = hash_raw_block(&padded_new.extract_leaf(idx).unwrap());
+            let r_new = msis_kp.sk.adapt(&msis_kp.pk, &tag, &old_m, &msis_rands[&idx], &new_m).unwrap();
+            msis_rands_new.insert(idx, r_new);
+        }
+        let rebuilt = build_mlch_auth_root(&msis_kp.pk, &img_id_m, &policy_id_m, &region, &padded_new, &msis_rands_new);
+        assert_eq!(rebuilt, msis_r_auth);
+        msis_rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &msis_r_auth).unwrap();
+    });
+
+    let msis_ver = measure(5, || {
+        issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
+        editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
+        san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
+        let _pid = hash_tagged(b"PQVEIL:msis_policy", &[&img_id_m, &msis_kp.pk.digest()]);
+        issuer_cert.ml_dsa_pk.verify(CTX_AUTH_CERT, &msis_r_auth, &msis_cert_sig).unwrap();
+        editor_cert.ml_dsa_pk.verify(CTX_EDIT_REQUEST, &msis_req_msg, &msis_req_sig).unwrap();
+        san_cert.ml_dsa_pk.verify(CTX_EDIT_RECEIPT, &msis_r_auth, &msis_rec_sig).unwrap();
+        let _curr_r = ContentTree::build(img_id_m, &padded_new).unwrap().root();
+        let rebuilt = build_mlch_auth_root(&msis_kp.pk, &img_id_m, &policy_id_m, &region, &padded_new, &msis_rands_new);
+        assert_eq!(rebuilt, msis_r_auth);
+    });
+
+    let single_r_msis = msis_params.randomness_compact_bytes();
+    writeln!(
+        csv,
+        "PQ_VEIL_ModuleSIS_PQ128,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_msis},{:.2}",
+        msis_keygen.median_ms,
+        msis_sign.median_ms,
+        msis_san.median_ms,
+        msis_ver.median_ms,
+        msis_params.pk_compact_bytes() as f64 / 1024.0,
+        compact_receipt_bytes(outcome.write_leaves.len(), single_r_msis) as f64 / 1024.0
+    )
+    .unwrap();
+
     println!(
-        "  B1 (Pure ML-DSA-65):     sign={:.1}ms, resign={:.1}ms, verify={:.1}ms",
+        "  B1 (Pure ML-DSA-65):        sign={:.1}ms, resign={:.1}ms, verify={:.1}ms",
         b1_sign.median_ms, b1_resign.median_ms, b1_verify.median_ms
     );
     println!(
-        "  B2 (P-256 Quadtree):     sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms",
+        "  B2 (P-256 Quadtree):        sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms",
         b2_sign.median_ms, b2_sanitize.median_ms, b2_verify.median_ms
     );
     println!(
-        "  B3 (1D Linear PQ-128):   sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms",
+        "  B3 (1D Linear StdSIS):      sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms",
         b3_sign.median_ms, b3_sanitize.median_ms, b3_verify.median_ms
     );
     println!(
-        "  PQ-VEIL (Quadtree PQ128):sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms",
-        pq_sign.median_ms, pq_san.median_ms, pq_ver.median_ms
+        "  PQ-VEIL (StdSIS PQ128):     keygen={:.1}ms, sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms, pk={:.1}KB",
+        pq128_keygen_ms, pq_sign.median_ms, pq_san.median_ms, pq_ver.median_ms, pq128_params.pk_compact_bytes() as f64 / 1024.0
+    );
+    println!(
+        "  PQ-VEIL (ModuleSIS PQ128):  keygen={:.1}ms, sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms, pk={:.1}KB",
+        msis_keygen.median_ms, msis_sign.median_ms, msis_san.median_ms, msis_ver.median_ms, msis_params.pk_compact_bytes() as f64 / 1024.0
     );
 }

@@ -5,6 +5,7 @@ pub mod identity;
 pub mod image;
 pub mod layout;
 pub mod lch;
+pub mod mlch;
 pub mod ops;
 pub mod protocol;
 pub mod sig;
@@ -365,6 +366,45 @@ mod tests {
         assert!(matches!(
             kp.pk.hash(&tag_a, &msg_old, &truncated),
             Err(PqVeilError::LchError(_))
+        ));
+    }
+
+    #[test]
+    fn mlch_pq128_hash_adapt_repeated_10_edits_and_counterexamples() {
+        use crate::hash::DOMAIN_CH_TAG;
+        use crate::mlch::{MlchKeyPair, MlchParams, MlchRandomness};
+
+        let params = MlchParams::pq_128();
+        let kp = MlchKeyPair::generate(params.clone()).unwrap();
+        let tag_a = hash_tagged(DOMAIN_CH_TAG, &[b"img-msis", b"path-0"]);
+        let tag_b = hash_tagged(DOMAIN_CH_TAG, &[b"img-msis", b"path-1"]);
+
+        let mut cur_msg = hash_tagged(b"TEST:msis", &[b"orig"]);
+        let mut cur_r = MlchRandomness::sample_initial(&params).unwrap();
+        let initial_digest = kp.pk.hash(&tag_a, &cur_msg, &cur_r).unwrap();
+
+        for step in 1..=10u32 {
+            let next_msg = hash_tagged(b"TEST:msis", &[b"edit", &step.to_le_bytes()]);
+            let next_r = kp.sk.adapt(&kp.pk, &tag_a, &cur_msg, &cur_r, &next_msg).unwrap();
+            assert_eq!(next_r.r.len(), params.m_eff());
+            assert!(next_r.norm_sq() <= params.beta_sq);
+            let adapted = kp.pk.hash(&tag_a, &next_msg, &next_r).unwrap();
+            assert_eq!(adapted, initial_digest);
+            cur_msg = next_msg;
+            cur_r = next_r;
+        }
+
+        // Cross-tag replay must fail
+        let cross = kp.pk.hash(&tag_b, &cur_msg, &cur_r).unwrap();
+        assert_ne!(cross, initial_digest);
+
+        // Oversized norm must fail
+        let oversized = MlchRandomness {
+            r: vec![10_000; params.m_eff()],
+        };
+        assert!(matches!(
+            kp.pk.hash(&tag_a, &cur_msg, &oversized),
+            Err(PqVeilError::LchNormExceeded { .. })
         ));
     }
 }

@@ -196,20 +196,32 @@ def make_fig3_exp4():
 
 def make_fig4_exp5():
     rows = read_csv("exp5_baseline_comparison.csv")
-    wanted = ["B1_Pure_ML_DSA_65", "B2_Classic_P256_Quadtree", "B3_Linear_Flat_PQ128", "PQ_VEIL_PQ128"]
-    labels = ["B1\n纯ML-DSA", "B2 (非抗量子)\nP-256四叉树", "B3 (128-bit PQ)\n一维线性分块", "PQ-VEIL\n(128-bit PQ)"]
+    wanted = [
+        "B1_Pure_ML_DSA_65",
+        "B2_Classic_P256_Quadtree",
+        "B3_Linear_Flat_PQ128",
+        "PQ_VEIL_StdSIS_PQ128",
+        "PQ_VEIL_ModuleSIS_PQ128",
+    ]
+    labels = [
+        "B1\n纯ML-DSA",
+        "B2 (非抗量子)\nP-256四叉树",
+        "B3 (128-bit)\n一维StdSIS",
+        "PQ-VEIL\nStdSIS",
+        "PQ-VEIL\nM-SIS(推荐)",
+    ]
     by_name = {r["scheme"]: r for r in rows}
     sign_vals = [float(by_name[k]["sign_auth_ms"]) for k in wanted]
     ver_vals = [float(by_name[k]["verify_ms"]) for k in wanted]
     san_vals = [float(by_name[k]["sanitize_or_resign_ms"]) for k in wanted]
 
     w, h = 980, 440
-    out = svg_header(w, h, "实验 5：严格 128-bit 同安全强度控制变量基线对照 (512×512, b=32, 10% 编辑区域)")
+    out = svg_header(w, h, "实验 5：严格 ≥128-bit 同安全强度控制变量基线对照 (512×512, b=32, 10% 编辑区域)")
 
     x0, y0, pw, ph = 75, 75, 390, 255
-    draw_axes(out, x0, y0, pw, ph, ["", "", "", ""], 200, 5, "对比方案", "耗时 (ms)", "(a) 授权签发 (SignAuth) 与验证 (VerifyAuth) 耗时")
+    draw_axes(out, x0, y0, pw, ph, ["", "", "", "", ""], 200, 5, "对比方案", "耗时 (ms)", "(a) 授权签发 (SignAuth) 与验证 (VerifyAuth) 耗时")
     group_w = pw / len(wanted)
-    bar_w = 28
+    bar_w = 22
     for i, lbl in enumerate(labels):
         cx = x0 + group_w * (i + 0.5)
         sh = (sign_vals[i] / 200.0) * ph
@@ -226,12 +238,12 @@ def make_fig4_exp5():
     ])
 
     x1, y1, pw2, ph2 = 555, 75, 390, 255
-    draw_axes(out, x1, y1, pw2, ph2, ["", "", "", ""], 1400, 5, "对比方案", "编辑/净化耗时 (ms)", "(b) 编辑重签 / 平台格基净化耗时 (SanitizeEdit)")
-    bar_colors = [C_SLATE, C_AMBER, C_PURPLE, C_BLUE]
+    draw_axes(out, x1, y1, pw2, ph2, ["", "", "", "", ""], 1400, 5, "对比方案", "编辑/净化耗时 (ms)", "(b) 编辑重签 / 平台格基净化耗时 (M-SIS 快 2.7×)")
+    bar_colors = [C_SLATE, C_AMBER, C_PURPLE, C_RED, C_GREEN]
     for i, lbl in enumerate(labels):
         cx = x1 + group_w * (i + 0.5)
         bh = (san_vals[i] / 1400.0) * ph2
-        out.append(f'<rect x="{cx - 20:.1f}" y="{y1 + ph2 - bh:.1f}" width="40" height="{bh:.1f}" fill="{bar_colors[i]}" rx="3"/>')
+        out.append(f'<rect x="{cx - 16:.1f}" y="{y1 + ph2 - bh:.1f}" width="32" height="{bh:.1f}" fill="{bar_colors[i]}" rx="3"/>')
         out.append(f'<text x="{cx:.1f}" y="{y1 + ph2 - bh - 5:.1f}" text-anchor="middle" class="val" fill="{bar_colors[i]}">{san_vals[i]:.1f}</text>')
         for li, part in enumerate(lbl.split("\n")):
             out.append(f'<text x="{cx:.1f}" y="{y1 + ph2 + 16 + li*13}" text-anchor="middle" class="axis">{part}</text>')

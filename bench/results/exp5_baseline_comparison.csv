@@ -1,5 +1,6 @@
 scheme,security_level,post_quantum,issuer_free_edit,keygen_ms,sign_auth_ms,sanitize_or_resign_ms,verify_ms,ch_pk_kb,single_rand_bytes,receipt_compact_kb
-B1_Pure_ML_DSA_65,NIST-L3-PQ,true,false,0.213,2.725,2.660,2.284,1.91,0,3.23
-B2_Classic_P256_Quadtree,128-bit-Classic,false,true,0.131,14.350,17.920,14.454,0.03,32,9.68
-B3_Linear_Flat_PQ128,128-bit-PQ,true,true,8389.461,131.042,1089.034,49.079,10368.00,18432,664.56
-PQ_VEIL_PQ128,128-bit-PQ,true,true,8389.461,179.102,1217.477,99.273,10368.00,18432,656.56
+B1_Pure_ML_DSA_65,NIST-L3-PQ,true,false,0.183,2.634,2.522,2.291,1.91,0,3.23
+B2_Classic_P256_Quadtree,128-bit-Classic,false,true,0.145,14.033,17.774,14.105,0.03,32,9.68
+B3_Linear_Flat_PQ128,128-bit-PQ,true,true,8257.501,127.905,1059.545,47.369,10368.00,18432,664.56
+PQ_VEIL_StdSIS_PQ128,128-bit-PQ,true,true,8257.501,177.128,1200.798,98.028,10368.00,18432,656.56
+PQ_VEIL_ModuleSIS_PQ128,128-bit-PQ,true,true,1.138,175.412,445.327,65.223,69.00,23552,836.56
