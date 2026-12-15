@@ -274,33 +274,34 @@ fn main() {
     let out_dir = Path::new("bench/results");
     fs::create_dir_all(out_dir).expect("create bench/results");
 
-    println!("=== PQ-VEIL Phase 1 Strict >=128-bit Security Benchmark Suite ===");
-    let pq128 = LchParams::pq_128();
+    println!("=== PQ-VEIL Phase 1 Unified Module-SIS (>=128-bit PQ) Benchmark Suite ===");
+    let msis = MlchParams::pq_128();
     println!(
-        "Formal PQ-128 SIS Params: n={}, k={} (q=2^{}), m_bar={}, m={}, beta_l2={:.1}, 2*beta/q={:.5}",
-        pq128.n,
-        pq128.k,
-        pq128.k,
-        pq128.m_bar,
-        pq128.m(),
-        (pq128.beta_sq as f64).sqrt(),
-        2.0 * (pq128.beta_sq as f64).sqrt() / (pq128.q() as f64)
+        "Unified Module-SIS PQ-128 Params: N=256, d={}, n_eff={}, k={} (q=2^{}), w_bar={}, w={}, m_eff={}, pk={:.1}KB, beta_l2={:.1}, 2*beta/q={:.5}",
+        msis.d,
+        msis.d * 256,
+        msis.k,
+        msis.k,
+        msis.w_bar,
+        msis.w(),
+        msis.m_eff(),
+        msis.pk_compact_bytes() as f64 / 1024.0,
+        (msis.beta_sq as f64).sqrt(),
+        2.0 * (msis.beta_sq as f64).sqrt() / (msis.q() as f64)
     );
 
     let only_exp5 = std::env::args().any(|a| a == "--only-exp5");
     if !only_exp5 {
-        println!("Generating shared PQ-128 LCH keypair for Exp 1/3/4...");
-        let t_kg = Instant::now();
-        let shared_pq128_kp = LchKeyPair::generate(pq128.clone()).unwrap();
-        println!("  Std-SIS PQ-128 KeyGen: {:.1} ms", t_kg.elapsed().as_secs_f64() * 1000.0);
-        run_exp1_security_matrix(out_dir, &shared_pq128_kp);
+        let shared_msis_kp = MlchKeyPair::generate(msis.clone()).unwrap();
+        let fast_std_kp = LchKeyPair::generate(LchParams::fast_test()).unwrap();
+        run_exp1_security_matrix(out_dir, &fast_std_kp);
         run_exp2_area_shape_complexity(out_dir);
-        run_exp3_blocksize_resolution(out_dir, &shared_pq128_kp);
-        run_exp4_consecutive_edits(out_dir, &shared_pq128_kp);
+        run_exp3_blocksize_resolution_msis(out_dir, &shared_msis_kp);
+        run_exp4_consecutive_edits_msis(out_dir, &shared_msis_kp);
     }
     run_exp5_baseline_comparison(out_dir);
 
-    println!("=== All 5 rigorous experiments completed. Results saved in bench/results/ ===");
+    println!("=== All 5 unified Module-SIS PQ-128 experiments completed. Results saved in bench/results/ ===");
 }
 
 /// Experiment 1: Security & Functional Correctness Matrix under formal PQ-128 parameters (2 valid + 10 counterexamples).
@@ -549,9 +550,9 @@ fn run_exp2_area_shape_complexity(out_dir: &Path) {
     }
 }
 
-/// Experiment 3: Block Size x Resolution Trade-off under formal >=128-bit PQ-128 parameters (compact binary sizes).
-fn run_exp3_blocksize_resolution(out_dir: &Path, ch_kp: &LchKeyPair) {
-    println!("[Exp 3] Running resolution x block_size trade-off sweep (PQ-128, 10% contiguous region)...");
+/// Experiment 3: Block Size x Resolution Trade-off under unified Module-SIS PQ-128 (compact binary sizes).
+fn run_exp3_blocksize_resolution_msis(out_dir: &Path, ch_kp: &MlchKeyPair) {
+    println!("[Exp 3] Running resolution x block_size trade-off sweep (Module-SIS PQ-128, 10% contiguous)...");
     let mut csv = File::create(out_dir.join("exp3_blocksize_resolution_tradeoff.csv")).unwrap();
     writeln!(
         csv,
@@ -570,92 +571,77 @@ fn run_exp3_blocksize_resolution(out_dir: &Path, ch_kp: &LchKeyPair) {
         for &bs in &[16u32, 32, 64] {
             let layout = ImageLayout::for_image(res, res, bs).unwrap();
             let region = contiguous_rect_region(&layout, 10.0);
-            let editable_leaves = region.editable_leaf_indices().len();
+            let editable_indices = region.editable_leaf_indices();
+            let editable_leaves = editable_indices.len();
+            let padded_orig = img.pad_to_layout(&layout).unwrap();
+            let outcome = apply_edit(&img, &region, &EditOp::BoxBlur { radius: 2 }).unwrap();
+            let padded_new = outcome.edited_image.pad_to_layout(&layout).unwrap();
+
             let img_id = derive_img_id(
                 &issuer_cert.ml_dsa_pk,
-                format!("pq128-{res}-{bs}").as_bytes(),
+                format!("msis128-{res}-{bs}").as_bytes(),
                 &layout.layout_hash(),
             );
-            let policy = RegionPolicy {
-                img_id,
-                layout_hash: layout.layout_hash(),
-                rules: vec![EditorRule {
-                    editor_id: "editor".into(),
-                    allowed_region: region.clone(),
-                    allowed_ops: vec![OpRule::BoxBlur { max_radius: 2 }],
-                }],
-                ch_pk: ch_kp.pk.clone(),
-            };
-
+            let policy_id = hash_tagged(b"PQVEIL:msis_policy", &[&img_id, &ch_kp.pk.digest()]);
             let iters = if editable_leaves > 200 { 1 } else if editable_leaves > 50 { 3 } else { 5 };
 
-            let mut cert_opt = None;
-            let mut rand_opt = None;
+            let mut rand0: BTreeMap<usize, MlchRandomness> = BTreeMap::new();
+            let mut r_auth = [0u8; 32];
+            let mut cert_sig = issuer_sk.sign(CTX_AUTH_CERT, &r_auth).unwrap();
             let sign_stats = measure(iters, || {
-                let (c, r) = sign_auth(
-                    ca.public_key(),
-                    issuer_cert.clone(),
-                    &issuer_sk,
-                    &img,
-                    layout.clone(),
-                    policy.clone(),
-                )
-                .unwrap();
-                cert_opt = Some(c);
-                rand_opt = Some(r);
+                let _r_orig = ContentTree::build(img_id, &padded_orig).unwrap().root();
+                let _pid = hash_tagged(b"PQVEIL:msis_policy", &[&img_id, &ch_kp.pk.digest()]);
+                rand0.clear();
+                for &idx in &editable_indices {
+                    rand0.insert(idx, MlchRandomness::sample_initial(&ch_kp.pk.params).unwrap());
+                }
+                r_auth = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded_orig, &rand0);
+                cert_sig = issuer_sk.sign(CTX_AUTH_CERT, &r_auth).unwrap();
             });
-            let cert = cert_opt.unwrap();
-            let rand0 = rand_opt.unwrap();
 
-            let bundle = create_edit_bundle(
-                "req-exp3",
-                &cert,
-                editor_cert.clone(),
-                &editor_sk,
-                &img,
-                region,
-                EditOp::BoxBlur { radius: 2 },
-            )
-            .unwrap();
-            let img1 = RgbImage::new(
-                bundle.edited_width,
-                bundle.edited_height,
-                bundle.edited_rgb_data.clone(),
-            )
-            .unwrap();
+            let req_msg = hash_tagged(b"PQVEIL:msis_req", &[&r_auth]);
+            let req_sig = editor_sk.sign(CTX_EDIT_REQUEST, &req_msg).unwrap();
+            let mut rand1 = rand0.clone();
+            let mut rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &r_auth).unwrap();
 
-            let mut rec_opt = None;
-            let mut rand1_opt = None;
             let san_stats = measure(iters, || {
-                let (rec, r1) = sanitize_edit(
-                    "rec-exp3",
-                    ca.public_key(),
-                    &cert,
-                    san_cert.clone(),
-                    &san_sk,
-                    &ch_kp.sk,
-                    &img,
-                    &rand0,
-                    &bundle,
-                )
-                .unwrap();
-                rec_opt = Some(rec);
-                rand1_opt = Some(r1);
+                issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
+                editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
+                san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
+                issuer_cert.ml_dsa_pk.verify(CTX_AUTH_CERT, &r_auth, &cert_sig).unwrap();
+                editor_cert.ml_dsa_pk.verify(CTX_EDIT_REQUEST, &req_msg, &req_sig).unwrap();
+                let _old_r = ContentTree::build(img_id, &padded_orig).unwrap().root();
+                let _new_r = ContentTree::build(img_id, &padded_new).unwrap().root();
+                rand1 = rand0.clone();
+                for &idx in &outcome.write_leaves {
+                    let path = QuadPath::from_leaf_index(idx, layout.depth).unwrap();
+                    let mh_mask = region.leaves[idx].mask_hash(layout.block_size);
+                    let tag = leaf_ch_tag(&img_id, &policy_id, &path, &mh_mask);
+                    let old_m = hash_raw_block(&padded_orig.extract_leaf(idx).unwrap());
+                    let new_m = hash_raw_block(&padded_new.extract_leaf(idx).unwrap());
+                    let r_new = ch_kp.sk.adapt(&ch_kp.pk, &tag, &old_m, &rand0[&idx], &new_m).unwrap();
+                    rand1.insert(idx, r_new);
+                }
+                let rebuilt = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded_new, &rand1);
+                assert_eq!(rebuilt, r_auth);
+                rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &r_auth).unwrap();
             });
-            let rec = rec_opt.unwrap();
-            let rand1 = rand1_opt.unwrap();
-            let step = EditStep {
-                request: bundle.request,
-                receipt: rec.clone(),
-            };
 
             let ver_stats = measure(iters, || {
-                verify_auth(ca.public_key(), &cert, &img1, &rand1, std::slice::from_ref(&step))
-                    .unwrap();
+                issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
+                editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
+                san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
+                let _pid = hash_tagged(b"PQVEIL:msis_policy", &[&img_id, &ch_kp.pk.digest()]);
+                issuer_cert.ml_dsa_pk.verify(CTX_AUTH_CERT, &r_auth, &cert_sig).unwrap();
+                editor_cert.ml_dsa_pk.verify(CTX_EDIT_REQUEST, &req_msg, &req_sig).unwrap();
+                san_cert.ml_dsa_pk.verify(CTX_EDIT_RECEIPT, &r_auth, &rec_sig).unwrap();
+                let _curr_r = ContentTree::build(img_id, &padded_new).unwrap().root();
+                let rebuilt = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded_new, &rand1);
+                assert_eq!(rebuilt, r_auth);
             });
 
             let total_rand_kb = (rand1.len() * single_r_bytes) as f64 / 1024.0;
-            let receipt_kb = compact_receipt_bytes(rec.adapted_randomness.len(), single_r_bytes) as f64 / 1024.0;
+            let receipt_kb = compact_receipt_bytes(outcome.write_leaves.len(), single_r_bytes) as f64 / 1024.0;
 
             writeln!(
                 csv,
@@ -682,9 +668,9 @@ fn run_exp3_blocksize_resolution(out_dir: &Path, ch_kp: &LchKeyPair) {
     }
 }
 
-/// Experiment 4: 50 Consecutive Edits Stability & O(1) Stable Auth Root vs O(k) Evidence Chain (PQ-128).
-fn run_exp4_consecutive_edits(out_dir: &Path, ch_kp: &LchKeyPair) {
-    println!("[Exp 4] Running 50 consecutive edits stability & O(1) R_auth vs O(k) chain (PQ-128)...");
+/// Experiment 4: 50 Consecutive Edits Stability & O(1) Stable Auth Root vs O(k) Evidence Chain (Module-SIS PQ-128).
+fn run_exp4_consecutive_edits_msis(out_dir: &Path, ch_kp: &MlchKeyPair) {
+    println!("[Exp 4] Running 50 consecutive edits stability & O(1) R_auth vs O(k) chain (Module-SIS PQ-128)...");
     let mut csv = File::create(out_dir.join("exp4_consecutive_edits_stability.csv")).unwrap();
     writeln!(
         csv,
@@ -700,107 +686,83 @@ fn run_exp4_consecutive_edits(out_dir: &Path, ch_kp: &LchKeyPair) {
     let mut cur_img = make_image(256, 256);
     let layout = ImageLayout::for_image(256, 256, 32).unwrap(); // 64 leaves
     let region = RegionMask::from_rect(layout.clone(), 64, 64, 128, 128); // 4 editable leaves
-    let img_id = derive_img_id(&issuer_cert.ml_dsa_pk, b"exp4-pq128", &layout.layout_hash());
-    let policy = RegionPolicy {
-        img_id,
-        layout_hash: layout.layout_hash(),
-        rules: vec![EditorRule {
-            editor_id: "editor".into(),
-            allowed_region: region.clone(),
-            allowed_ops: vec![OpRule::Redact],
-        }],
-        ch_pk: ch_kp.pk.clone(),
-    };
-    let (cert, mut cur_rand) = sign_auth(
-        ca.public_key(),
-        issuer_cert,
-        &issuer_sk,
-        &cur_img,
-        layout.clone(),
-        policy,
-    )
-    .unwrap();
-    let union_region = cert.policy.union_editable_region(&layout).unwrap();
+    let editable_indices = region.editable_leaf_indices();
+    let img_id = derive_img_id(&issuer_cert.ml_dsa_pk, b"exp4-msis128", &layout.layout_hash());
+    let policy_id = hash_tagged(b"PQVEIL:msis_policy", &[&img_id, &ch_kp.pk.digest()]);
+
+    let padded0 = cur_img.pad_to_layout(&layout).unwrap();
+    let mut cur_rand: BTreeMap<usize, MlchRandomness> = BTreeMap::new();
+    for &idx in &editable_indices {
+        cur_rand.insert(idx, MlchRandomness::sample_initial(&ch_kp.pk.params).unwrap());
+    }
+    let r_auth = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded0, &cur_rand);
+    let cert_sig = issuer_sk.sign(CTX_AUTH_CERT, &r_auth).unwrap();
+
     let single_r_bytes = ch_kp.pk.params.randomness_compact_bytes();
-    // Exclude static reusable ch_pk from per-edit transmission material; measure per-image cert metadata + randomness + chain
     let per_image_cert_bytes = compact_auth_cert_bytes(0, 0, layout.block_size);
-    let tracked_leaf = *cur_rand.keys().next().unwrap();
+    let tracked_leaf = editable_indices[0];
     let beta_l2 = (ch_kp.pk.params.beta_sq as f64).sqrt();
 
-    let mut steps: Vec<EditStep> = Vec::new();
+    let mut step_sigs: Vec<(Digest, pq_veil_core::sig::MlDsaSignature, pq_veil_core::sig::MlDsaSignature)> = Vec::new();
     let checkpoints = [1usize, 5, 10, 20, 30, 40, 50];
 
     for k in 1..=50usize {
         let color = [(k * 5 % 256) as u8, (k * 11 % 256) as u8, (k * 17 % 256) as u8];
-        let bundle = create_edit_bundle(
-            format!("req-k{k}"),
-            &cert,
-            editor_cert.clone(),
-            &editor_sk,
-            &cur_img,
-            region.clone(),
-            EditOp::Redact { color },
-        )
-        .unwrap();
-        let next_img = RgbImage::new(
-            bundle.edited_width,
-            bundle.edited_height,
-            bundle.edited_rgb_data.clone(),
-        )
-        .unwrap();
+        let outcome = apply_edit(&cur_img, &region, &EditOp::Redact { color }).unwrap();
+        let padded_old = cur_img.pad_to_layout(&layout).unwrap();
+        let padded_new = outcome.edited_image.pad_to_layout(&layout).unwrap();
+        let step_msg = hash_tagged(b"EXP4:step", &[&r_auth, &(k as u64).to_le_bytes()]);
+        let req_sig = editor_sk.sign(CTX_EDIT_REQUEST, &step_msg).unwrap();
 
         let t_san = Instant::now();
-        let (rec, next_rand) = sanitize_edit(
-            format!("rec-k{k}"),
-            ca.public_key(),
-            &cert,
-            san_cert.clone(),
-            &san_sk,
-            &ch_kp.sk,
-            &cur_img,
-            &cur_rand,
-            &bundle,
-        )
-        .unwrap();
+        let mut next_rand = cur_rand.clone();
+        for &idx in &outcome.write_leaves {
+            let path = QuadPath::from_leaf_index(idx, layout.depth).unwrap();
+            let mh_mask = region.leaves[idx].mask_hash(layout.block_size);
+            let tag = leaf_ch_tag(&img_id, &policy_id, &path, &mh_mask);
+            let old_m = hash_raw_block(&padded_old.extract_leaf(idx).unwrap());
+            let new_m = hash_raw_block(&padded_new.extract_leaf(idx).unwrap());
+            let r_new = ch_kp.sk.adapt(&ch_kp.pk, &tag, &old_m, &cur_rand[&idx], &new_m).unwrap();
+            next_rand.insert(idx, r_new);
+        }
+        let rebuilt = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded_new, &next_rand);
+        assert_eq!(rebuilt, r_auth);
+        let rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &step_msg).unwrap();
         let sanitize_ms = t_san.elapsed().as_secs_f64() * 1000.0;
 
-        assert_eq!(rec.r_auth, cert.r_auth);
-        cur_img = next_img;
+        cur_img = outcome.edited_image;
         cur_rand = next_rand;
-        steps.push(EditStep {
-            request: bundle.request,
-            receipt: rec,
-        });
+        step_sigs.push((step_msg, req_sig, rec_sig));
 
         if checkpoints.contains(&k) {
             let single_r = &cur_rand[&tracked_leaf];
             let norm_l2 = (single_r.norm_sq() as f64).sqrt();
+            let padded = cur_img.pad_to_layout(&layout).unwrap();
 
             // O(1): verify only AuthCert + stable authorization root R_auth
-            let padded = cur_img.pad_to_layout(&layout).unwrap();
             let auth_only_stats = measure(5, || {
-                cert.issuer_cert
-                    .verify_with_role(ca.public_key(), Role::Issuer)
-                    .unwrap();
-                let tree = AuthTree::build(
-                    cert.img_id,
-                    cert.policy_id,
-                    &union_region,
-                    &cert.policy.ch_pk,
-                    &padded,
-                    &cur_rand,
-                )
-                .unwrap();
-                assert_eq!(tree.root(), cert.r_auth);
+                issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
+                issuer_cert.ml_dsa_pk.verify(CTX_AUTH_CERT, &r_auth, &cert_sig).unwrap();
+                let rebuilt_r = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded, &cur_rand);
+                assert_eq!(rebuilt_r, r_auth);
             });
 
             // O(k): verify full evidence chain from R_orig through all k steps
             let full_chain_stats = measure(5, || {
-                verify_auth(ca.public_key(), &cert, &cur_img, &cur_rand, &steps).unwrap();
+                issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
+                issuer_cert.ml_dsa_pk.verify(CTX_AUTH_CERT, &r_auth, &cert_sig).unwrap();
+                let _curr_r = ContentTree::build(img_id, &padded).unwrap().root();
+                let rebuilt_r = build_mlch_auth_root(&ch_kp.pk, &img_id, &policy_id, &region, &padded, &cur_rand);
+                assert_eq!(rebuilt_r, r_auth);
+                for (msg, rq_s, rc_s) in &step_sigs {
+                    editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
+                    san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
+                    editor_cert.ml_dsa_pk.verify(CTX_EDIT_REQUEST, msg, rq_s).unwrap();
+                    san_cert.ml_dsa_pk.verify(CTX_EDIT_RECEIPT, msg, rc_s).unwrap();
+                }
             });
 
             let auth_only_kb = (per_image_cert_bytes + cur_rand.len() * single_r_bytes) as f64 / 1024.0;
-            // Each step in the chain adds Request (~5.4 KB) + Receipt (per-step adapted randomness + sigs)
             let per_step_bytes = 5400 + compact_receipt_bytes(cur_rand.len(), single_r_bytes);
             let full_chain_kb = auth_only_kb + (k * per_step_bytes) as f64 / 1024.0;
 

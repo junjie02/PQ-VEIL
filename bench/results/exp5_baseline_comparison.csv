@@ -1,5 +1,5 @@
 scheme,security_level,post_quantum,issuer_free_edit,keygen_ms,sign_auth_ms,sanitize_or_resign_ms,verify_ms,ch_pk_kb,single_rand_bytes,receipt_compact_kb
-B1_Pure_ML_DSA_65,NIST-L3-PQ,true,false,0.214,2.576,2.630,2.269,1.91,0,3.23
-B2_Classic_P256_Quadtree,128-bit-Classic,false,true,0.128,13.804,17.759,14.113,0.03,32,9.68
-B3_Linear_Flat_ModuleSIS,128-bit-PQ,true,true,1.168,168.912,351.789,67.308,69.00,23552,844.56
-PQ_VEIL_ModuleSIS,128-bit-PQ,true,true,1.168,179.669,432.817,78.421,69.00,23552,836.56
+B1_Pure_ML_DSA_65,NIST-L3-PQ,true,false,0.224,2.650,2.684,2.320,1.91,0,3.23
+B2_Classic_P256_Quadtree,128-bit-Classic,false,true,0.123,13.774,17.676,14.204,0.03,32,9.68
+B3_Linear_Flat_ModuleSIS,128-bit-PQ,true,true,1.137,167.493,365.832,66.026,69.00,23552,844.56
+PQ_VEIL_ModuleSIS,128-bit-PQ,true,true,1.137,170.017,435.631,68.718,69.00,23552,836.56

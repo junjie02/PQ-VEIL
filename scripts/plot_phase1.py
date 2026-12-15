@@ -135,22 +135,22 @@ def make_fig2_exp3():
         return [m[b] for b in bss]
 
     w, h = 980, 420
-    out = svg_header(w, h, "实验 3：图像分辨率与四叉树叶块尺寸的权衡 (正式 128-bit PQ-128, 10% 连续区域)")
+    out = svg_header(w, h, "实验 3：图像分辨率与四叉树叶块尺寸的权衡 (统一 Module-SIS PQ-128, 10% 连续区域)")
 
-    draw_axes(out, 80, 75, 375, 260, bs_labels, 17000, 5, "叶块尺寸 (block_size)", "SanitizeEdit 耗时 (ms)", "(a) 平台格基净化耗时 vs 叶块尺寸")
-    draw_line_series(out, 80, 75, 375, 260, get_res_series("1024x1024", "sanitize_median_ms"), 17000, C_RED, marker="square", show_vals=True)
-    draw_line_series(out, 80, 75, 375, 260, get_res_series("512x512", "sanitize_median_ms"), 17000, C_BLUE, marker="circle", show_vals=True)
-    draw_line_series(out, 80, 75, 375, 260, get_res_series("256x256", "sanitize_median_ms"), 17000, C_GREEN, marker="circle", show_vals=True)
+    draw_axes(out, 80, 75, 375, 260, bs_labels, 6000, 5, "叶块尺寸 (block_size)", "SanitizeEdit 耗时 (ms)", "(a) 平台格基净化耗时 vs 叶块尺寸")
+    draw_line_series(out, 80, 75, 375, 260, get_res_series("1024x1024", "sanitize_median_ms"), 6000, C_RED, marker="square", show_vals=True)
+    draw_line_series(out, 80, 75, 375, 260, get_res_series("512x512", "sanitize_median_ms"), 6000, C_BLUE, marker="circle", show_vals=True)
+    draw_line_series(out, 80, 75, 375, 260, get_res_series("256x256", "sanitize_median_ms"), 6000, C_GREEN, marker="circle", show_vals=True)
     draw_legend(out, 290, 95, [
         ("1024×1024", C_RED, False),
         ("512×512", C_BLUE, False),
         ("256×256", C_GREEN, False),
     ])
 
-    draw_axes(out, 560, 75, 375, 260, bs_labels, 9500, 5, "叶块尺寸 (block_size)", "LCH 随机量总大小 (KB)", "(b) 授权叶块随机量紧凑二进制体积 vs 叶块尺寸")
-    draw_line_series(out, 560, 75, 375, 260, get_res_series("1024x1024", "total_randomness_kb"), 9500, C_RED, marker="square", show_vals=True)
-    draw_line_series(out, 560, 75, 375, 260, get_res_series("512x512", "total_randomness_kb"), 9500, C_BLUE, marker="circle", show_vals=True)
-    draw_line_series(out, 560, 75, 375, 260, get_res_series("256x256", "total_randomness_kb"), 9500, C_GREEN, marker="circle", show_vals=True)
+    draw_axes(out, 560, 75, 375, 260, bs_labels, 12000, 5, "叶块尺寸 (block_size)", "LCH 随机量总大小 (KB)", "(b) 授权叶块随机量紧凑二进制体积 vs 叶块尺寸")
+    draw_line_series(out, 560, 75, 375, 260, get_res_series("1024x1024", "total_randomness_kb"), 12000, C_RED, marker="square", show_vals=True)
+    draw_line_series(out, 560, 75, 375, 260, get_res_series("512x512", "total_randomness_kb"), 12000, C_BLUE, marker="circle", show_vals=True)
+    draw_line_series(out, 560, 75, 375, 260, get_res_series("256x256", "total_randomness_kb"), 12000, C_GREEN, marker="circle", show_vals=True)
     draw_legend(out, 770, 95, [
         ("1024×1024", C_RED, False),
         ("512×512", C_BLUE, False),
@@ -171,22 +171,22 @@ def make_fig3_exp4():
     betas = [float(r["beta_bound_l2"]) for r in rows]
 
     w, h = 980, 420
-    out = svg_header(w, h, "实验 4：50 次连续编辑稳定性与稳定授权根 O(1) vs 完整证据链 O(k) (正式 PQ-128)")
+    out = svg_header(w, h, "实验 4：50 次连续编辑稳定性与稳定授权根 O(1) vs 完整证据链 O(k) (统一 Module-SIS PQ-128)")
 
-    draw_axes(out, 75, 75, 380, 260, ks, 100, 5, "连续编辑次数 k", "验证耗时 (ms)", "(a) 仅验稳定根 R_auth [O(1)] vs 完整证据链 [O(k)]")
-    draw_line_series(out, 75, 75, 380, 260, v_chain, 100, C_RED, marker="square", show_vals=True)
-    draw_line_series(out, 75, 75, 380, 260, v_auth, 100, C_GREEN, marker="circle", show_vals=True)
+    draw_axes(out, 75, 75, 380, 260, ks, 36, 6, "连续编辑次数 k", "验证耗时 (ms)", "(a) 仅验稳定根 R_auth [O(1)] vs 完整证据链 [O(k)]")
+    draw_line_series(out, 75, 75, 380, 260, v_chain, 36, C_RED, marker="square", show_vals=True)
+    draw_line_series(out, 75, 75, 380, 260, v_auth, 36, C_GREEN, marker="circle", show_vals=True)
     draw_legend(out, 90, 95, [
-        ("完整证据链验证 O(k) (k=50: 88.6ms, 4372KB)", C_RED, False),
-        ("仅验稳定授权根 R_auth O(1) (恒定 6.0ms, 80.5KB)", C_GREEN, False),
+        ("完整证据链验证 O(k) (k=50: 30.7ms, 5392KB)", C_RED, False),
+        ("仅验稳定授权根 R_auth O(1) (恒定 7.9ms, 100.5KB)", C_GREEN, False),
     ])
 
-    draw_axes(out, 555, 75, 380, 260, ks, 7000, 5, "连续编辑次数 k", "欧氏范数 ||r'||_2", "(b) 同一叶块连续适配 50 次的随机量范数稳定性")
-    draw_line_series(out, 555, 75, 380, 260, betas, 7000, C_RED, dashed=True, marker="none")
-    draw_line_series(out, 555, 75, 380, 260, norms, 7000, C_BLUE, marker="circle", show_vals=True)
+    draw_axes(out, 555, 75, 380, 260, ks, 6500, 5, "连续编辑次数 k", "欧氏范数 ||r'||_2", "(b) 同一叶块连续适配 50 次的随机量范数稳定性")
+    draw_line_series(out, 555, 75, 380, 260, betas, 6500, C_RED, dashed=True, marker="none")
+    draw_line_series(out, 555, 75, 380, 260, norms, 6500, C_BLUE, marker="circle", show_vals=True)
     draw_legend(out, 570, 280, [
-        ("允许范数上界 β = 5884.85 (2β/q = 0.0028)", C_RED, True),
-        ("实测 ||r'||_2 (大小恒定 18 KB，零膨胀)", C_BLUE, False),
+        ("允许范数上界 β = 5604.09 (2β/q = 0.0027)", C_RED, True),
+        ("实测 ||r'||_2 (大小恒定 23 KB，零膨胀)", C_BLUE, False),
     ])
 
     out.append("</svg>")

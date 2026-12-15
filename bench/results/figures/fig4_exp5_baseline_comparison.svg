@@ -23,28 +23,28 @@
 <text x="465.0" y="348" text-anchor="middle" class="axis"></text>
 <text x="270.0" y="376" text-anchor="middle" class="axis" font-weight="600">对比方案</text>
 <text x="29" y="202.5" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 29 202.5)">耗时 (ms)</text>
-<rect x="93.8" y="326.7" width="28" height="3.3" fill="#1d4ed8" rx="3"/>
-<text x="107.8" y="321.7" text-anchor="middle" class="val" fill="#1d4ed8">2.6</text>
-<rect x="125.8" y="327.1" width="28" height="2.9" fill="#059669" rx="3"/>
-<text x="139.8" y="322.1" text-anchor="middle" class="val" fill="#059669">2.3</text>
+<rect x="93.8" y="326.6" width="28" height="3.4" fill="#1d4ed8" rx="3"/>
+<text x="107.8" y="321.6" text-anchor="middle" class="val" fill="#1d4ed8">2.6</text>
+<rect x="125.8" y="327.0" width="28" height="3.0" fill="#059669" rx="3"/>
+<text x="139.8" y="322.0" text-anchor="middle" class="val" fill="#059669">2.3</text>
 <text x="123.8" y="346" text-anchor="middle" class="axis">B1</text>
 <text x="123.8" y="359" text-anchor="middle" class="axis">纯ML-DSA</text>
 <rect x="191.2" y="312.4" width="28" height="17.6" fill="#1d4ed8" rx="3"/>
 <text x="205.2" y="307.4" text-anchor="middle" class="val" fill="#1d4ed8">13.8</text>
-<rect x="223.2" y="312.0" width="28" height="18.0" fill="#059669" rx="3"/>
-<text x="237.2" y="307.0" text-anchor="middle" class="val" fill="#059669">14.1</text>
+<rect x="223.2" y="311.9" width="28" height="18.1" fill="#059669" rx="3"/>
+<text x="237.2" y="306.9" text-anchor="middle" class="val" fill="#059669">14.2</text>
 <text x="221.2" y="346" text-anchor="middle" class="axis">B2 (非抗量子)</text>
 <text x="221.2" y="359" text-anchor="middle" class="axis">P-256四叉树</text>
-<rect x="288.8" y="114.6" width="28" height="215.4" fill="#1d4ed8" rx="3"/>
-<text x="302.8" y="109.6" text-anchor="middle" class="val" fill="#1d4ed8">168.9</text>
-<rect x="320.8" y="244.2" width="28" height="85.8" fill="#059669" rx="3"/>
-<text x="334.8" y="239.2" text-anchor="middle" class="val" fill="#059669">67.3</text>
+<rect x="288.8" y="116.4" width="28" height="213.6" fill="#1d4ed8" rx="3"/>
+<text x="302.8" y="111.4" text-anchor="middle" class="val" fill="#1d4ed8">167.5</text>
+<rect x="320.8" y="245.8" width="28" height="84.2" fill="#059669" rx="3"/>
+<text x="334.8" y="240.8" text-anchor="middle" class="val" fill="#059669">66.0</text>
 <text x="318.8" y="346" text-anchor="middle" class="axis">B3 (M-SIS)</text>
 <text x="318.8" y="359" text-anchor="middle" class="axis">一维线性分块</text>
-<rect x="386.2" y="100.9" width="28" height="229.1" fill="#1d4ed8" rx="3"/>
-<text x="400.2" y="95.9" text-anchor="middle" class="val" fill="#1d4ed8">179.7</text>
-<rect x="418.2" y="230.0" width="28" height="100.0" fill="#059669" rx="3"/>
-<text x="432.2" y="225.0" text-anchor="middle" class="val" fill="#059669">78.4</text>
+<rect x="386.2" y="113.2" width="28" height="216.8" fill="#1d4ed8" rx="3"/>
+<text x="400.2" y="108.2" text-anchor="middle" class="val" fill="#1d4ed8">170.0</text>
+<rect x="418.2" y="242.4" width="28" height="87.6" fill="#059669" rx="3"/>
+<text x="432.2" y="237.4" text-anchor="middle" class="val" fill="#059669">68.7</text>
 <text x="416.2" y="346" text-anchor="middle" class="axis">PQ-VEIL (M-SIS)</text>
 <text x="416.2" y="359" text-anchor="middle" class="axis">四叉树双根</text>
 <line x1="90" y1="88" x2="110" y2="88" stroke="#1d4ed8" stroke-width="2.4"/>
@@ -72,20 +72,20 @@
 <text x="945.0" y="348" text-anchor="middle" class="axis"></text>
 <text x="750.0" y="376" text-anchor="middle" class="axis" font-weight="600">对比方案</text>
 <text x="509" y="202.5" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 509 202.5)">编辑/净化耗时 (ms)</text>
-<rect x="583.8" y="328.7" width="40" height="1.3" fill="#475569" rx="3"/>
-<text x="603.8" y="323.7" text-anchor="middle" class="val" fill="#475569">2.6</text>
+<rect x="583.8" y="328.6" width="40" height="1.4" fill="#475569" rx="3"/>
+<text x="603.8" y="323.6" text-anchor="middle" class="val" fill="#475569">2.7</text>
 <text x="603.8" y="346" text-anchor="middle" class="axis">B1</text>
 <text x="603.8" y="359" text-anchor="middle" class="axis">纯ML-DSA</text>
-<rect x="681.2" y="320.9" width="40" height="9.1" fill="#d97706" rx="3"/>
-<text x="701.2" y="315.9" text-anchor="middle" class="val" fill="#d97706">17.8</text>
+<rect x="681.2" y="321.0" width="40" height="9.0" fill="#d97706" rx="3"/>
+<text x="701.2" y="316.0" text-anchor="middle" class="val" fill="#d97706">17.7</text>
 <text x="701.2" y="346" text-anchor="middle" class="axis">B2 (非抗量子)</text>
 <text x="701.2" y="359" text-anchor="middle" class="axis">P-256四叉树</text>
-<rect x="778.8" y="150.6" width="40" height="179.4" fill="#7c3aed" rx="3"/>
-<text x="798.8" y="145.6" text-anchor="middle" class="val" fill="#7c3aed">351.8</text>
+<rect x="778.8" y="143.4" width="40" height="186.6" fill="#7c3aed" rx="3"/>
+<text x="798.8" y="138.4" text-anchor="middle" class="val" fill="#7c3aed">365.8</text>
 <text x="798.8" y="346" text-anchor="middle" class="axis">B3 (M-SIS)</text>
 <text x="798.8" y="359" text-anchor="middle" class="axis">一维线性分块</text>
-<rect x="876.2" y="109.3" width="40" height="220.7" fill="#1d4ed8" rx="3"/>
-<text x="896.2" y="104.3" text-anchor="middle" class="val" fill="#1d4ed8">432.8</text>
+<rect x="876.2" y="107.8" width="40" height="222.2" fill="#1d4ed8" rx="3"/>
+<text x="896.2" y="102.8" text-anchor="middle" class="val" fill="#1d4ed8">435.6</text>
 <text x="896.2" y="346" text-anchor="middle" class="axis">PQ-VEIL (M-SIS)</text>
 <text x="896.2" y="359" text-anchor="middle" class="axis">四叉树双根</text>
 </svg>
