@@ -7,11 +7,9 @@
 
 ## 一、当前状态总览
 
-- **当前阶段**：**阶段一（研究内容一：M1.1 ~ M1.7）已全部圆满完成！准备进入阶段二（研究内容二：ZKP 编辑合法性证明）**
+- **当前阶段**：**阶段一（研究内容一：M1.1 ~ M1.7）已正式封板（Tag: `v1.0-phase1`）！下一阶段为阶段二（研究内容二：ZKP 编辑合法性证明）**
 - **最新进度**：
-  - 已完成 **M1.7** Web 平台原型 v1（预留 `ProofPayload::Phase2ZkProof` 与 `VerifyMode::CachedIncremental` 向后兼容接口）并通过安全审查；
-  - 优化 `lch.rs` 用户态 ChaCha12 CSPRNG（提速 23–38×），并新增正式 ≥ 128-bit 后量子 SIS 参数 `LchParams::pq_128()`（$n=384, q=2^{22}, m=9216, \delta_0 \approx 1.0038$）；
-  - 完成 **M1.6** 严格 128-bit 控制变量全套 5 组定量实验（零 `0.000` 占位、统一紧凑二进制口径），生成报告 `bench/results/PHASE1_BENCHMARK_REPORT.md` 与 4 张高清矢量 SVG 图表（`bench/results/figures/`）。
+  - 全套代码（`pq-veil-core` + `pq-veil-server` + `pq-veil-bench`）、Web 原型 v1、严格 ≥ 128-bit 统一 `Module-SIS PQ-128` 5 组控制变量实验、4 张出版级矢量图与完整论文式报告 `docs/PHASE1_TECHNICAL_REPORT.md` 均已完成最终审查并封板归档。
 - **下一步动作**：
   - 启动 **阶段二（研究内容二：基于子树复用与块级折叠的图像编辑合法性零知识证明）** — **M2.1**：设计并实现非折叠联合树关系基线（空间覆盖、只读邻域认证、区域内确定性整数算子约束）。
 
@@ -76,7 +74,9 @@
     - 重构 `bench/pq-veil-bench` 严格控制变量：B2（P-256 EC-CH）补齐完整四叉树双根与 ML-DSA 验签壳子，B3（一维线性分块）补齐完整实测消除所有 `0.000` 占位；
     - 跑完全部 5 组实验并归档原始 CSV 与汇总报告 `bench/results/PHASE1_BENCHMARK_REPORT.md`；
     - 编写零依赖纯 Python 绘图脚本 `scripts/plot_phase1.py`，生成 4 张论文出版级矢量 SVG 图表（`bench/results/figures/fig1..fig4.svg`）。
-  - **Module-SIS 升级**：新增 `core/pq-veil-core/src/mlch.rs`（$R_q = \mathbb{Z}_{2^{22}}[X]/(X^{256}+1), d=2 \Rightarrow n_{\text{eff}}=512, \delta_0 \approx 1.0028$），同步更新实验 5 与论文式报告 `docs/PHASE1_TECHNICAL_REPORT.md`：相比标准矩阵 SIS，`KeyGen` 提速 **7,506×**（`1.1 ms`）、公钥缩小 **150×**（`69.0 KB`）、`SanitizeEdit` 提速 **2.70×**（`445.3 ms`）、`Verify` 降至 **`65.2 ms`**。
-  - **阶段一（研究内容一：M1.1 ~ M1.7）全部闭环完成并归档至 GitHub。**
+  - **Module-SIS 升级与阶段一正式封板 (`v1.0-phase1`)**：
+    - 新增 `core/pq-veil-core/src/mlch.rs`（$R_q = \mathbb{Z}_{2^{22}}[X]/(X^{256}+1), d=2 \Rightarrow n_{\text{eff}}=512, \delta_0 \approx 1.0028, \text{pk}=69.0\text{ KB}, \text{KeyGen}=1.1\text{ ms}$）；
+    - 将全套 5 组定量实验（含 B3 一维线性基线与 PQ-VEIL）全部统一至 `Module-SIS PQ-128` 严格单变量控制口径并重跑，刷新全部 4 张矢量图、`docs/PHASE1_TECHNICAL_REPORT.md` 与 `bench/results/PHASE1_BENCHMARK_REPORT.md`；
+    - 全工作区 14 项单元与集成测试 0 警告通过，正式打标签 `v1.0-phase1` 封板归档。
 - **下一步计划**：
   - 启动 **阶段二（研究内容二）— M2.1**：设计 `docs/SPEC_PHASE2.md`，选定 ZKP 证明后端，实现非折叠联合树关系基线（空间覆盖、只读邻域认证、确定性整数像素算子约束）。
