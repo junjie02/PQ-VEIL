@@ -1,36 +1,62 @@
 # PQ-VEIL
 
 **P**ost-**Q**uantum **V**erifiable **E**diting for **I**mage **L**ocal-regions  
-面向图像编辑的后量子区域授权与可验证编辑系统原型与实验框架。
+面向图像局部编辑的后量子区域授权与可验证编辑系统原型与实验框架。
 
-## 项目简介
+> **当前进度**：阶段一（研究内容一：后量子区域授权、Web 原型 v1、严格 ≥ 128-bit 定量对照实验与论文报告）已全部完成；准备进入阶段二（研究内容二：ZKP 编辑合法性证明）。
 
-本项目对应硕士学位论文《面向图像编辑的区域授权与可验证编辑方法研究》，分为三个阶段递进实现：
+---
 
-1. **阶段一（研究内容一）**：基于格基变色龙哈希（LCH）与四叉树的后量子图像区域授权协议（ML-DSA + 稳定授权根 + 具体内容根 + 像素级边界掩码 + 四方事务绑定）。
-2. **阶段二（研究内容二）**：基于子树复用与块级折叠的隐私保护图像编辑合法性零知识证明。
-3. **阶段三（研究内容三）**：面向实际流转场景的 Web 授权与验证平台 + 离线编辑工具（支持首次完整验证与缓存增量验证）。
+## 核心文档与成果导航
 
-## 系统形态
+| 文档 / 成果 | 路径 | 说明 |
+| :--- | :--- | :--- |
+| **阶段一论文式技术与实验报告** | [docs/PHASE1_TECHNICAL_REPORT.md](docs/PHASE1_TECHNICAL_REPORT.md) | 完整论文体例：方案数学设计、同类工作对比、理论安全与复杂度分析、5 组严格 128-bit 实验结果与内嵌图表 |
+| **阶段一协议与数据结构规范** | [docs/SPEC_PHASE1.md](docs/SPEC_PHASE1.md) | 四方角色、四叉树路径与边界掩码、双根计算公式、四字段事务绑定与 8 类安全反例定义 |
+| **开发日志与架构决策 (ADR)** | [docs/DEVLOG.md](docs/DEVLOG.md) | 跨设备 / 跨会话同步进度的入口日志与关键架构决策记录 |
+| **实验数据汇总与原始 CSV** | [bench/results/PHASE1_BENCHMARK_REPORT.md](bench/results/PHASE1_BENCHMARK_REPORT.md) | Apple M2 实测汇总表及 5 份原始数据（`bench/results/exp1..exp5.csv`） |
+| **论文矢量实验图 (SVG)** | `bench/results/figures/` | [图1 空间复杂度](bench/results/figures/fig1_exp2_shape_complexity.svg) · [图2 分辨率×叶块权衡](bench/results/figures/fig2_exp3_blocksize_tradeoff.svg) · [图3 50次连续编辑](bench/results/figures/fig3_exp4_consecutive_edits.svg) · [图4 128-bit 基线对照](bench/results/figures/fig4_exp5_baseline_comparison.svg) |
 
-- **Web 平台（身份分发 / 授权者工作台 / 净化服务 / 验证者入口）**：负责分发 ML-DSA 身份、可视化框选授权区域并签发来源凭证、接收离线编辑材料包并完成验证与格基净化适配、向接收者提供验证服务。
-- **离线编辑客户端（CLI）**：编辑者本地持有原图与私钥，执行确定性整数像素编辑、生成编辑申请与零知识证明，打包提交至平台。
-- **核心引擎（`core/`）**：纯密码学协议与四叉树引擎，同时驱动论文基准实验、离线客户端与 Web 后端。
+---
 
-## 目录规划
+## 仓库目录结构
 
 ```text
 PQ-VEIL/
+├── Cargo.toml                            # Rust Workspace 根配置
 ├── docs/
-│   ├── DEVLOG.md          # 开发日志（跨设备/跨会话同步上下文）
-│   └── SPEC_PHASE1.md     # 研究内容一协议与数据结构规范
-├── core/                  # 核心密码原语、四叉树双根引擎与协议实现（Rust）
-├── cli/                   # 编辑者离线编辑与打包工具
-├── web/                   # Web 后端 API 与前端页面（身份分发/授权/净化/验证）
-├── bench/                 # 对照实验与消融评测
-└── scripts/               # 图像预处理与论文图表生成脚本（Python）
+│   ├── DEVLOG.md                         # 开发日志与 ADR（续作/换环境必读）
+│   ├── SPEC_PHASE1.md                    # 研究内容一协议与数据结构规范
+│   └── PHASE1_TECHNICAL_REPORT.md        # 阶段一完整论文式技术与实验报告（含图）
+├── core/
+│   └── pq-veil-core/                     # 核心后量子协议与四叉树双根引擎（Rust）
+│       ├── src/                          # layout / image / ops / tree / sig / identity / lch / auth_tree / protocol
+│       └── tests/protocol_security.rs    # 端到端多编辑者连续编辑与安全反例集成测试
+├── web/
+│   ├── pq-veil-server/                   # Axum Web 后端（身份分发/授权/净化/验证，预留 ZKP 接口）
+│   └── frontend/                         # 原生 HTML/CSS/JS 科研控制台（四叉树拖拽框选与反例注入）
+├── bench/
+│   ├── pq-veil-bench/                    # 严格 ≥128-bit 控制变量 5 组基准测试（含 B1/B2/B3 基线）
+│   └── results/                          # 实验原始 CSV、环境信息、汇总报告与 figures/*.svg
+├── scripts/
+│   └── plot_phase1.py                    # 零依赖 Python 矢量 SVG 图表生成脚本
+└── .agents/skills/code-review/           # 项目级代码审查 Skill
 ```
 
-## 快速同步进度
+---
 
-继续开发或切换环境时，请先阅读 [docs/DEVLOG.md](docs/DEVLOG.md)。
+## 快速运行命令
+
+```bash
+# 1. 运行核心库全部单元与安全反例集成测试（13 项测试）
+cargo test -p pq-veil-core
+
+# 2. 启动本地 Web 交互式实验平台（默认 http://127.0.0.1:8080）
+cargo run --release -p pq-veil-server
+
+# 3. 复现阶段一全部 5 组严格 128-bit 定量对照实验
+cargo run --release -p pq-veil-bench
+
+# 4. 由实验 CSV 重新生成 4 张矢量 SVG 图表
+python3 scripts/plot_phase1.py
+```
