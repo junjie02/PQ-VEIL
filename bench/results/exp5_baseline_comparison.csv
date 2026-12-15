@@ -1,7 +1,5 @@
-scheme,post_quantum,supports_issuer_free_edit,keygen_ms,sign_auth_ms,edit_or_sanitize_ms,verify_ms,pk_bytes,single_rand_bytes,cert_or_policy_kb,edit_receipt_kb
-B1_Pure_ML_DSA_65,true,false,0.179,2.423,2.502,2.200,1952,0,3.23,3.23
-B2_Classic_P256_EC_CH,false,true,0.120,30.954,1.000,30.643,1985,32,3.26,7.73
-B3_Linear_Flat_LCH_std,true,true,0.000,44.379,0.000,0.000,149408,2304,35.23,0.00
-PQ_VEIL_fast_n32,true,true,2.834,25.712,79.714,9.637,34720,1024,133.08,220.11
-PQ_VEIL_std_n64,true,true,25.855,50.080,179.902,13.832,149408,2304,467.89,469.00
-PQ_VEIL_high_n128,true,true,207.584,101.150,469.469,28.077,591776,4608,1727.00,938.41
+scheme,security_level,post_quantum,issuer_free_edit,keygen_ms,sign_auth_ms,sanitize_or_resign_ms,verify_ms,ch_pk_kb,single_rand_bytes,receipt_compact_kb
+B1_Pure_ML_DSA_65,NIST-L3-PQ,true,false,0.213,2.725,2.660,2.284,1.91,0,3.23
+B2_Classic_P256_Quadtree,128-bit-Classic,false,true,0.131,14.350,17.920,14.454,0.03,32,9.68
+B3_Linear_Flat_PQ128,128-bit-PQ,true,true,8389.461,131.042,1089.034,49.079,10368.00,18432,664.56
+PQ_VEIL_PQ128,128-bit-PQ,true,true,8389.461,179.102,1217.477,99.273,10368.00,18432,656.56

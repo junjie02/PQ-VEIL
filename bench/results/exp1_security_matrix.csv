@@ -1,13 +1,13 @@
 case_id,category,description,expected,actual,passed,error_code,elapsed_ms
-V1,Valid,Original unmodified image,Accept,Accept,true,NONE,2.897
-V2,Valid,Multi-editor 2-step consecutive edit,Accept,Accept,true,NONE,3.477
-A1,Attack,Tamper 1-bit in immutable leaf,Reject,Reject,true,AuthRootMismatch,2.509
-A2,Attack,Out-of-bounds pixel write in partial leaf,Reject,Reject,true,UnauthorizedLeafEdit { leaf_idx: 0 },1.551
-A3,Attack,Cross-position randomness swap,Reject,Reject,true,AuthRootMismatch,2.486
-A4,Attack,Cross-request receipt splicing,Reject,Reject,true,BindingMismatch,2.885
-A5,Attack,Skip intermediate edit step,Reject,Reject,true,BindingMismatch,2.753
-A6,Attack,Drop edit chain on edited image,Reject,Reject,true,IncompleteMaterial,2.445
-A7,Attack,Operation parameter exceeds policy limit,Reject,Reject,true,PolicyViolation,1.378
-A8,Attack,Cross-editor unauthorized region,Reject,Reject,true,PolicyViolation,1.386
-A9,Attack,Duplicate req_id replay in edit chain,Reject,Reject,true,BindingMismatch,3.110
-A10,Attack,Empty edit region submission,Reject,Reject,true,PolicyViolation,1.377
+V1,Valid,Original unmodified image,Accept,Accept,true,NONE,53.723
+V2,Valid,Multi-editor 2-step consecutive edit,Accept,Accept,true,NONE,56.110
+A1,Attack,Tamper 1-bit in immutable leaf,Reject,Reject,true,AuthRootMismatch,54.859
+A2,Attack,Out-of-bounds pixel write in partial leaf,Reject,Reject,true,UnauthorizedPixelWrite,44.787
+A3,Attack,Cross-position randomness swap,Reject,Reject,true,AuthRootMismatch,54.977
+A4,Attack,Cross-request receipt splicing,Reject,Reject,true,BindingMismatch,55.778
+A5,Attack,Skip intermediate edit step,Reject,Reject,true,BindingMismatch,57.347
+A6,Attack,Drop edit chain on edited image,Reject,Reject,true,IncompleteMaterial,55.073
+A7,Attack,Operation parameter exceeds policy limit,Reject,Reject,true,PolicyViolation,44.697
+A8,Attack,Cross-editor unauthorized region,Reject,Reject,true,PolicyViolation,44.479
+A9,Attack,Duplicate req_id replay in edit chain,Reject,Reject,true,BindingMismatch,54.603
+A10,Attack,Empty edit region submission,Reject,Reject,true,PolicyViolation,44.322

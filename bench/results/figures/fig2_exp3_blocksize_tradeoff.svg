@@ -1,113 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="980" height="410" viewBox="0 0 980 410">
-<rect width="980" height="410" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420">
+<rect width="980" height="420" fill="#ffffff"/>
 <style>text { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', Arial, sans-serif; fill: #0f172a; } .title { font-size: 16px; font-weight: 700; } .sub { font-size: 13px; font-weight: 600; fill: #1e293b; } .axis { font-size: 11px; fill: #475569; } .val { font-size: 10px; font-weight: 600; } .legend { font-size: 11px; fill: #334155; }</style>
-<text x="490.0" y="28" text-anchor="middle" class="title">实验 3：图像分辨率与四叉树叶块尺寸的时间/存储权衡 (10% 连续区域, standard LCH)</text>
-<text x="265.0" y="63" text-anchor="middle" class="sub">(a) 平台格基净化耗时 vs 叶块尺寸</text>
-<line x1="75" y1="335.0" x2="455" y2="335.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="67" y="339.0" text-anchor="end" class="axis">0</text>
-<line x1="75" y1="283.0" x2="455" y2="283.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="67" y="287.0" text-anchor="end" class="axis">420</text>
-<line x1="75" y1="231.0" x2="455" y2="231.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="67" y="235.0" text-anchor="end" class="axis">840</text>
-<line x1="75" y1="179.0" x2="455" y2="179.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="67" y="183.0" text-anchor="end" class="axis">1260</text>
-<line x1="75" y1="127.0" x2="455" y2="127.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="67" y="131.0" text-anchor="end" class="axis">1680</text>
-<line x1="75" y1="75.0" x2="455" y2="75.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="67" y="79.0" text-anchor="end" class="axis">2100</text>
-<line x1="75" y1="75" x2="75" y2="335" stroke="#334155" stroke-width="1.4"/>
-<line x1="75" y1="335" x2="455" y2="335" stroke="#334155" stroke-width="1.4"/>
-<text x="75.0" y="353" text-anchor="middle" class="axis">8×8</text>
-<text x="201.7" y="353" text-anchor="middle" class="axis">16×16</text>
-<text x="328.3" y="353" text-anchor="middle" class="axis">32×32</text>
+<text x="490.0" y="28" text-anchor="middle" class="title">实验 3：图像分辨率与四叉树叶块尺寸的权衡 (正式 128-bit PQ-128, 10% 连续区域)</text>
+<text x="267.5" y="63" text-anchor="middle" class="sub">(a) 平台格基净化耗时 vs 叶块尺寸</text>
+<line x1="80" y1="335.0" x2="455" y2="335.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="72" y="339.0" text-anchor="end" class="axis">0</text>
+<line x1="80" y1="283.0" x2="455" y2="283.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="72" y="287.0" text-anchor="end" class="axis">3400</text>
+<line x1="80" y1="231.0" x2="455" y2="231.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="72" y="235.0" text-anchor="end" class="axis">6800</text>
+<line x1="80" y1="179.0" x2="455" y2="179.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="72" y="183.0" text-anchor="end" class="axis">10200</text>
+<line x1="80" y1="127.0" x2="455" y2="127.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="72" y="131.0" text-anchor="end" class="axis">13600</text>
+<line x1="80" y1="75.0" x2="455" y2="75.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="72" y="79.0" text-anchor="end" class="axis">17000</text>
+<line x1="80" y1="75" x2="80" y2="335" stroke="#334155" stroke-width="1.4"/>
+<line x1="80" y1="335" x2="455" y2="335" stroke="#334155" stroke-width="1.4"/>
+<text x="80.0" y="353" text-anchor="middle" class="axis">16×16</text>
+<text x="267.5" y="353" text-anchor="middle" class="axis">32×32</text>
 <text x="455.0" y="353" text-anchor="middle" class="axis">64×64</text>
-<text x="265.0" y="381" text-anchor="middle" class="axis" font-weight="600">叶块尺寸 (block_size)</text>
-<text x="31" y="205.0" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 31 205.0)">SanitizeEdit 耗时 (ms)</text>
-<polyline fill="none" stroke="#dc2626" stroke-width="2.2" points="75.0,93.5 201.7,257.1 328.3,301.3 455.0,316.3"/>
-<rect x="71.5" y="90.0" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="75.0" y="85.5" text-anchor="middle" class="val" fill="#dc2626">1951</text>
-<rect x="198.2" y="253.6" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="201.7" y="249.1" text-anchor="middle" class="val" fill="#dc2626">629</text>
-<rect x="324.8" y="297.8" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="328.3" y="293.3" text-anchor="middle" class="val" fill="#dc2626">272</text>
-<rect x="451.5" y="312.8" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="455.0" y="308.3" text-anchor="middle" class="val" fill="#dc2626">151</text>
-<polyline fill="none" stroke="#1d4ed8" stroke-width="2.2" points="75.0,267.9 201.7,312.1 328.3,326.6 455.0,329.3"/>
-<circle cx="75.0" cy="267.9" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="75.0" y="259.9" text-anchor="middle" class="val" fill="#1d4ed8">542</text>
-<circle cx="201.7" cy="312.1" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="201.7" y="304.1" text-anchor="middle" class="val" fill="#1d4ed8">185</text>
-<circle cx="328.3" cy="326.6" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="328.3" y="318.6" text-anchor="middle" class="val" fill="#1d4ed8">67.9</text>
-<circle cx="455.0" cy="329.3" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="455.0" y="321.3" text-anchor="middle" class="val" fill="#1d4ed8">46.1</text>
-<polyline fill="none" stroke="#059669" stroke-width="2.2" points="75.0,318.1 201.7,329.2 328.3,331.9 455.0,333.4"/>
-<circle cx="75.0" cy="318.1" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="75.0" y="310.1" text-anchor="middle" class="val" fill="#059669">137</text>
-<circle cx="201.7" cy="329.2" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="201.7" y="321.2" text-anchor="middle" class="val" fill="#059669">46.6</text>
-<circle cx="328.3" cy="331.9" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="328.3" y="323.9" text-anchor="middle" class="val" fill="#059669">25.0</text>
-<circle cx="455.0" cy="333.4" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="455.0" y="325.4" text-anchor="middle" class="val" fill="#059669">12.6</text>
-<line x1="275" y1="91" x2="295" y2="91" stroke="#dc2626" stroke-width="2.4"/>
-<text x="301" y="95" class="legend">1024×1024</text>
-<line x1="275" y1="109" x2="295" y2="109" stroke="#1d4ed8" stroke-width="2.4"/>
-<text x="301" y="113" class="legend">512×512</text>
-<line x1="275" y1="127" x2="295" y2="127" stroke="#059669" stroke-width="2.4"/>
-<text x="301" y="131" class="legend">256×256</text>
-<text x="745.0" y="63" text-anchor="middle" class="sub">(b) 授权叶块随机量存储体积 vs 叶块尺寸</text>
-<line x1="555" y1="335.0" x2="935" y2="335.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="547" y="339.0" text-anchor="end" class="axis">0</text>
-<line x1="555" y1="283.0" x2="935" y2="283.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="547" y="287.0" text-anchor="end" class="axis">840</text>
-<line x1="555" y1="231.0" x2="935" y2="231.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="547" y="235.0" text-anchor="end" class="axis">1680</text>
-<line x1="555" y1="179.0" x2="935" y2="179.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="547" y="183.0" text-anchor="end" class="axis">2520</text>
-<line x1="555" y1="127.0" x2="935" y2="127.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="547" y="131.0" text-anchor="end" class="axis">3360</text>
-<line x1="555" y1="75.0" x2="935" y2="75.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="547" y="79.0" text-anchor="end" class="axis">4200</text>
-<line x1="555" y1="75" x2="555" y2="335" stroke="#334155" stroke-width="1.4"/>
-<line x1="555" y1="335" x2="935" y2="335" stroke="#334155" stroke-width="1.4"/>
-<text x="555.0" y="353" text-anchor="middle" class="axis">8×8</text>
-<text x="681.7" y="353" text-anchor="middle" class="axis">16×16</text>
-<text x="808.3" y="353" text-anchor="middle" class="axis">32×32</text>
+<text x="267.5" y="381" text-anchor="middle" class="axis" font-weight="600">叶块尺寸 (block_size)</text>
+<text x="34" y="205.0" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 34 205.0)">SanitizeEdit 耗时 (ms)</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2.2" points="80.0,96.9 267.5,262.2 455.0,314.9"/>
+<rect x="76.5" y="93.4" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+<text x="80.0" y="88.9" text-anchor="middle" class="val" fill="#dc2626">15569</text>
+<rect x="264.0" y="258.7" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+<text x="267.5" y="254.2" text-anchor="middle" class="val" fill="#dc2626">4761</text>
+<rect x="451.5" y="311.4" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+<text x="455.0" y="306.9" text-anchor="middle" class="val" fill="#dc2626">1314</text>
+<polyline fill="none" stroke="#1d4ed8" stroke-width="2.2" points="80.0,263.6 267.5,316.3 455.0,326.1"/>
+<circle cx="80.0" cy="263.6" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
+<text x="80.0" y="255.6" text-anchor="middle" class="val" fill="#1d4ed8">4665</text>
+<circle cx="267.5" cy="316.3" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
+<text x="267.5" y="308.3" text-anchor="middle" class="val" fill="#1d4ed8">1220</text>
+<circle cx="455.0" cy="326.1" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
+<text x="455.0" y="318.1" text-anchor="middle" class="val" fill="#1d4ed8">583</text>
+<polyline fill="none" stroke="#059669" stroke-width="2.2" points="80.0,316.7 267.5,326.4 455.0,332.2"/>
+<circle cx="80.0" cy="316.7" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
+<text x="80.0" y="308.7" text-anchor="middle" class="val" fill="#059669">1198</text>
+<circle cx="267.5" cy="326.4" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
+<text x="267.5" y="318.4" text-anchor="middle" class="val" fill="#059669">563</text>
+<circle cx="455.0" cy="332.2" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
+<text x="455.0" y="324.2" text-anchor="middle" class="val" fill="#059669">180</text>
+<line x1="290" y1="91" x2="310" y2="91" stroke="#dc2626" stroke-width="2.4"/>
+<text x="316" y="95" class="legend">1024×1024</text>
+<line x1="290" y1="109" x2="310" y2="109" stroke="#1d4ed8" stroke-width="2.4"/>
+<text x="316" y="113" class="legend">512×512</text>
+<line x1="290" y1="127" x2="310" y2="127" stroke="#059669" stroke-width="2.4"/>
+<text x="316" y="131" class="legend">256×256</text>
+<text x="747.5" y="63" text-anchor="middle" class="sub">(b) 授权叶块随机量紧凑二进制体积 vs 叶块尺寸</text>
+<line x1="560" y1="335.0" x2="935" y2="335.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="552" y="339.0" text-anchor="end" class="axis">0</text>
+<line x1="560" y1="283.0" x2="935" y2="283.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="552" y="287.0" text-anchor="end" class="axis">1900</text>
+<line x1="560" y1="231.0" x2="935" y2="231.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="552" y="235.0" text-anchor="end" class="axis">3800</text>
+<line x1="560" y1="179.0" x2="935" y2="179.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="552" y="183.0" text-anchor="end" class="axis">5700</text>
+<line x1="560" y1="127.0" x2="935" y2="127.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="552" y="131.0" text-anchor="end" class="axis">7600</text>
+<line x1="560" y1="75.0" x2="935" y2="75.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="552" y="79.0" text-anchor="end" class="axis">9500</text>
+<line x1="560" y1="75" x2="560" y2="335" stroke="#334155" stroke-width="1.4"/>
+<line x1="560" y1="335" x2="935" y2="335" stroke="#334155" stroke-width="1.4"/>
+<text x="560.0" y="353" text-anchor="middle" class="axis">16×16</text>
+<text x="747.5" y="353" text-anchor="middle" class="axis">32×32</text>
 <text x="935.0" y="353" text-anchor="middle" class="axis">64×64</text>
-<text x="745.0" y="381" text-anchor="middle" class="axis" font-weight="600">叶块尺寸 (block_size)</text>
-<text x="511" y="205.0" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 511 205.0)">LCH 随机量总大小 (KB)</text>
-<polyline fill="none" stroke="#dc2626" stroke-width="2.2" points="555.0,89.3 681.7,267.6 808.3,314.9 935.0,330.0"/>
-<rect x="551.5" y="85.8" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="555.0" y="81.3" text-anchor="middle" class="val" fill="#dc2626">3969</text>
-<rect x="678.2" y="264.1" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="681.7" y="259.6" text-anchor="middle" class="val" fill="#dc2626">1089</text>
-<rect x="804.8" y="311.4" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="808.3" y="306.9" text-anchor="middle" class="val" fill="#dc2626">324</text>
-<rect x="931.5" y="326.5" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
-<text x="935.0" y="322.0" text-anchor="middle" class="val" fill="#dc2626">81.0</text>
-<polyline fill="none" stroke="#1d4ed8" stroke-width="2.2" points="555.0,267.6 681.7,314.9 808.3,330.0 935.0,332.8"/>
-<circle cx="555.0" cy="267.6" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="555.0" y="259.6" text-anchor="middle" class="val" fill="#1d4ed8">1089</text>
-<circle cx="681.7" cy="314.9" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="681.7" y="306.9" text-anchor="middle" class="val" fill="#1d4ed8">324</text>
-<circle cx="808.3" cy="330.0" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="808.3" y="322.0" text-anchor="middle" class="val" fill="#1d4ed8">81.0</text>
-<circle cx="935.0" cy="332.8" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
-<text x="935.0" y="324.8" text-anchor="middle" class="val" fill="#1d4ed8">36.0</text>
-<polyline fill="none" stroke="#059669" stroke-width="2.2" points="555.0,318.1 681.7,330.0 808.3,332.8 935.0,334.4"/>
-<circle cx="555.0" cy="318.1" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="555.0" y="310.1" text-anchor="middle" class="val" fill="#059669">272</text>
-<circle cx="681.7" cy="330.0" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="681.7" y="322.0" text-anchor="middle" class="val" fill="#059669">81.0</text>
-<circle cx="808.3" cy="332.8" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="808.3" y="324.8" text-anchor="middle" class="val" fill="#059669">36.0</text>
-<circle cx="935.0" cy="334.4" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
-<text x="935.0" y="326.4" text-anchor="middle" class="val" fill="#059669">9.0</text>
-<line x1="755" y1="91" x2="775" y2="91" stroke="#dc2626" stroke-width="2.4"/>
-<text x="781" y="95" class="legend">1024×1024</text>
-<line x1="755" y1="109" x2="775" y2="109" stroke="#1d4ed8" stroke-width="2.4"/>
-<text x="781" y="113" class="legend">512×512</text>
-<line x1="755" y1="127" x2="775" y2="127" stroke="#059669" stroke-width="2.4"/>
-<text x="781" y="131" class="legend">256×256</text>
+<text x="747.5" y="381" text-anchor="middle" class="axis" font-weight="600">叶块尺寸 (block_size)</text>
+<text x="514" y="205.0" text-anchor="middle" class="axis" font-weight="600" transform="rotate(-90 514 205.0)">LCH 随机量总大小 (KB)</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2.2" points="560.0,96.6 747.5,264.1 935.0,317.3"/>
+<rect x="556.5" y="93.1" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+<text x="560.0" y="88.6" text-anchor="middle" class="val" fill="#dc2626">8712</text>
+<rect x="744.0" y="260.6" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+<text x="747.5" y="256.1" text-anchor="middle" class="val" fill="#dc2626">2592</text>
+<rect x="931.5" y="313.8" width="7" height="7" fill="#dc2626" stroke="#fff" stroke-width="1"/>
+<text x="935.0" y="309.3" text-anchor="middle" class="val" fill="#dc2626">648</text>
+<polyline fill="none" stroke="#1d4ed8" stroke-width="2.2" points="560.0,264.1 747.5,317.3 935.0,327.1"/>
+<circle cx="560.0" cy="264.1" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
+<text x="560.0" y="256.1" text-anchor="middle" class="val" fill="#1d4ed8">2592</text>
+<circle cx="747.5" cy="317.3" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
+<text x="747.5" y="309.3" text-anchor="middle" class="val" fill="#1d4ed8">648</text>
+<circle cx="935.0" cy="327.1" r="3.6" fill="#1d4ed8" stroke="#fff" stroke-width="1"/>
+<text x="935.0" y="319.1" text-anchor="middle" class="val" fill="#1d4ed8">288</text>
+<polyline fill="none" stroke="#059669" stroke-width="2.2" points="560.0,317.3 747.5,327.1 935.0,333.0"/>
+<circle cx="560.0" cy="317.3" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
+<text x="560.0" y="309.3" text-anchor="middle" class="val" fill="#059669">648</text>
+<circle cx="747.5" cy="327.1" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
+<text x="747.5" y="319.1" text-anchor="middle" class="val" fill="#059669">288</text>
+<circle cx="935.0" cy="333.0" r="3.6" fill="#059669" stroke="#fff" stroke-width="1"/>
+<text x="935.0" y="325.0" text-anchor="middle" class="val" fill="#059669">72.0</text>
+<line x1="770" y1="91" x2="790" y2="91" stroke="#dc2626" stroke-width="2.4"/>
+<text x="796" y="95" class="legend">1024×1024</text>
+<line x1="770" y1="109" x2="790" y2="109" stroke="#1d4ed8" stroke-width="2.4"/>
+<text x="796" y="113" class="legend">512×512</text>
+<line x1="770" y1="127" x2="790" y2="127" stroke="#059669" stroke-width="2.4"/>
+<text x="796" y="131" class="legend">256×256</text>
 </svg>

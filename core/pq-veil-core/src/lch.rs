@@ -29,22 +29,30 @@ pub struct LchParams {
 }
 
 impl LchParams {
-    /// Fast parameter set for unit tests and interactive local development.
-    /// n = 32, q = 2^14 = 16384, m_bar = 64, m = 512.
+    /// Fast parameter set strictly for unit tests and interactive local Web demos
+    /// (NOT for 128-bit security claims). n = 32, q = 2^14 = 16384, m_bar = 64, m = 512.
     pub fn fast_test() -> Self {
         Self::new(32, 14, 64, 400, 1200)
     }
 
-    /// Standard benchmark parameter set.
+    /// Medium scaling parameter set (parameter sweep only; not 128-bit PQ).
     /// n = 64, q = 2^16 = 65536, m_bar = 128, m = 1152.
     pub fn standard() -> Self {
         Self::new(64, 16, 128, 400, 1600)
     }
 
-    /// High-dimension parameter set for security/performance trade-off evaluation.
+    /// High-dimension scaling parameter set (parameter sweep only).
     /// n = 128, q = 2^16 = 65536, m_bar = 256, m = 2304.
     pub fn high_security() -> Self {
         Self::new(128, 16, 256, 400, 2000)
+    }
+
+    /// Formal >= 128-bit post-quantum SIS parameter set for paper benchmarks (apples-to-apples with P-256).
+    /// - n = 384, k = 22 (q = 2^22 = 4,194,304), m_bar = 768, m = 768 + 384*22 = 9,216.
+    /// - Collision norm bound 2*beta ≈ 11,000 << q (strictly non-trivial SIS).
+    /// - Micciancio-Regev root Hermite factor delta_0 ≈ 1.0037 < 1.0045 (>= 128-bit classical & PQ security).
+    pub fn pq_128() -> Self {
+        Self::new(384, 22, 768, 400, 1600)
     }
 
     pub fn new(n: usize, k: u32, m_bar: usize, s_g_x100: u32, sigma_p_x100: u32) -> Self {
@@ -88,6 +96,17 @@ impl LchParams {
     #[inline]
     pub fn m(&self) -> usize {
         self.m_bar + self.nk()
+    }
+
+    /// Compact binary byte length of the public key `(A_bar, A_0)` using `ceil(k / 8)` bytes per Z_q entry.
+    pub fn pk_compact_bytes(&self) -> usize {
+        let bytes_per_zq = (self.k as usize).div_ceil(8);
+        self.n * self.m() * bytes_per_zq
+    }
+
+    /// Compact binary byte length of a single leaf randomness vector `r in Z^m` (2 bytes per small i16 entry).
+    pub fn randomness_compact_bytes(&self) -> usize {
+        self.m() * 2
     }
 
     #[inline]
