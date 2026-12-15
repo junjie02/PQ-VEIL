@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "core/pq-veil-core",
     "web/pq-veil-server",
+    "bench/pq-veil-bench",
 ]
 
 [workspace.package]

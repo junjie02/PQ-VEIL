@@ -202,7 +202,7 @@ impl LchRandomness {
     /// Sample an initial honest short randomness vector `r` for `CHHash`.
     pub fn sample_initial(params: &LchParams) -> Result<Self> {
         params.validate()?;
-        let mut rng = OsRng;
+        let mut rng = FastCsprng::from_os();
         let m = params.m();
         let sigma = params.sigma_p();
         for _ in 0..64 {
@@ -243,7 +243,7 @@ impl LchKeyPair {
     /// Generate an MP12 tag-lattice keypair `(pk, sk)`.
     pub fn generate(params: LchParams) -> Result<Self> {
         params.validate()?;
-        let mut rng = OsRng;
+        let mut rng = FastCsprng::from_os();
         let n = params.n;
         let m_bar = params.m_bar;
         let nk = params.nk();
@@ -405,7 +405,7 @@ impl LchSecretKey {
         // 3. MP12 SamplePre(A_tag, R, target)
         let h_tag = derive_tag_scalar(tag, q_mask);
         let h_tag_inv = mod_inv_pow2(h_tag, self.params.k);
-        let mut rng = OsRng;
+        let mut rng = FastCsprng::from_os();
         let m = self.params.m();
         let m_bar = self.params.m_bar;
         let nk = self.params.nk();
@@ -535,5 +535,109 @@ fn sample_g_into<R: RngCore>(v: u32, k: usize, s_g: f64, rng: &mut R, out: &mut 
         out.push(z_i);
         // Since z_i == rem (mod 2), (rem - z_i) is strictly even.
         rem = (rem - (z_i as i64)) >> 1;
+    }
+}
+
+/// Fast userspace CSPRNG seeded once from `OsRng` (32 bytes OS entropy) using ChaCha20 quarter-rounds
+/// to avoid tens of thousands of per-sample OS `getrandom` syscalls during discrete Gaussian sampling.
+struct FastCsprng {
+    state: [u32; 16],
+    buf: [u32; 16],
+    pos: usize,
+}
+
+impl FastCsprng {
+    fn from_os() -> Self {
+        let mut seed = [0u8; 32];
+        OsRng.fill_bytes(&mut seed);
+        let mut state = [0u32; 16];
+        // ChaCha20 constants "expand 32-byte k"
+        state[0] = 0x6170_7865;
+        state[1] = 0x3320_646e;
+        state[2] = 0x7962_2d32;
+        state[3] = 0x6b20_6574;
+        for i in 0..8 {
+            state[4 + i] = u32::from_le_bytes([
+                seed[i * 4],
+                seed[i * 4 + 1],
+                seed[i * 4 + 2],
+                seed[i * 4 + 3],
+            ]);
+        }
+        Self {
+            state,
+            buf: [0u32; 16],
+            pos: 16,
+        }
+    }
+
+    #[inline]
+    fn qr(s: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize) {
+        s[a] = s[a].wrapping_add(s[b]);
+        s[d] ^= s[a];
+        s[d] = s[d].rotate_left(16);
+        s[c] = s[c].wrapping_add(s[d]);
+        s[b] ^= s[c];
+        s[b] = s[b].rotate_left(12);
+        s[a] = s[a].wrapping_add(s[b]);
+        s[d] ^= s[a];
+        s[d] = s[d].rotate_left(8);
+        s[c] = s[c].wrapping_add(s[d]);
+        s[b] ^= s[c];
+        s[b] = s[b].rotate_left(7);
+    }
+
+    fn refill(&mut self) {
+        let mut x = self.state;
+        // 12 rounds (ChaCha12, standard high-speed CSPRNG)
+        for _ in 0..6 {
+            Self::qr(&mut x, 0, 4, 8, 12);
+            Self::qr(&mut x, 1, 5, 9, 13);
+            Self::qr(&mut x, 2, 6, 10, 14);
+            Self::qr(&mut x, 3, 7, 11, 15);
+            Self::qr(&mut x, 0, 5, 10, 15);
+            Self::qr(&mut x, 1, 6, 11, 12);
+            Self::qr(&mut x, 2, 7, 8, 13);
+            Self::qr(&mut x, 3, 4, 9, 14);
+        }
+        for i in 0..16 {
+            self.buf[i] = x[i].wrapping_add(self.state[i]);
+        }
+        self.state[12] = self.state[12].wrapping_add(1);
+        if self.state[12] == 0 {
+            self.state[13] = self.state[13].wrapping_add(1);
+        }
+        self.pos = 0;
+    }
+}
+
+impl RngCore for FastCsprng {
+    #[inline]
+    fn next_u32(&mut self) -> u32 {
+        if self.pos >= 16 {
+            self.refill();
+        }
+        let v = self.buf[self.pos];
+        self.pos += 1;
+        v
+    }
+
+    #[inline]
+    fn next_u64(&mut self) -> u64 {
+        let lo = self.next_u32() as u64;
+        let hi = self.next_u32() as u64;
+        (hi << 32) | lo
+    }
+
+    fn fill_bytes(&mut self, dest: &mut [u8]) {
+        for chunk in dest.chunks_mut(4) {
+            let v = self.next_u32().to_le_bytes();
+            chunk.copy_from_slice(&v[..chunk.len()]);
+        }
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> std::result::Result<(), rand_core::Error> {
+        self.fill_bytes(dest);
+        Ok(())
     }
 }

@@ -1,0 +1,4 @@
+OS: Darwin paintingdeMacBook-Pro.local 27.2.0 Darwin Kernel Version 27.2.0: Wed Oct 14 23:48:16 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T8112 arm64
+CPU: Apple M2
+Memory: 17179869184
+Rust: rustc 1.100.1 (20ddd0171 2026-11-25)

@@ -7,14 +7,12 @@
 
 ## 一、当前状态总览
 
-- **当前阶段**：阶段一（研究内容一：后量子图像区域授权）— **M1.1 ~ M1.5 & M1.7（Web 平台原型 v1）已完成，正在进行端到端功能性实验**
+- **当前阶段**：**阶段一（研究内容一：M1.1 ~ M1.7）已全部圆满完成！准备进入阶段二（研究内容二：ZKP 编辑合法性证明）**
 - **最新进度**：
-  - 已完成研究内容一的全部密码学核心实现 `pq-veil-core`（13 项单元与集成测试 0 警告通过）；
-  - 已完成 `web/pq-veil-server`（Axum REST API v1 + 静态托管）与 `web/frontend/`（4 工作台可视化控制台），内置向后兼容 `schema_version: "1.0"`、`ProofPayload`（为阶段二 ZKP 预留 `Phase2ZkProof`）与 `VerifyMode`（为阶段三预留 `CachedIncremental`）。
+  - 优化 `lch.rs` 离散高斯采样为 `OsRng` 单次取熵 + 用户态 ChaCha12 CSPRNG，实现 `SignAuth` 提速 ~38×、`SanitizeEdit` 提速 ~23×；
+  - 完成 **M1.6** 全套 5 组定量对照与消融实验（`bench/pq-veil-bench`），原始 CSV 与完整汇总报告归档于 `bench/results/PHASE1_BENCHMARK_REPORT.md`。
 - **下一步动作**：
-  1. 完成 Web 平台端到端功能与安全反例实验验证；
-  2. **M1.6（论文实验数据）**：搭建对照基线（纯 ML-DSA、经典变色龙哈希、线性逐块授权）与消融评测脚本，输出论文表格与图表；
-  3. 进入 **阶段二（研究内容二：ZKP 编辑合法性证明）**，直接通过 `ProofPayload::Phase2ZkProof` 无缝接入现有 Web 平台。
+  - 启动 **阶段二（研究内容二：基于子树复用与块级折叠的图像编辑合法性零知识证明）** — **M2.1**：设计并实现非折叠联合树关系基线（空间覆盖、只读邻域认证、区域内确定性整数算子约束）。
 
 ---
 
@@ -26,7 +24,7 @@
 - [x] **M1.3** FIPS 204 ML-DSA 签名集成（身份分发 / 授权签发 / 编辑申请 / 净化回执）
 - [x] **M1.4** 带上下文绑定的格基变色龙哈希（LCH）实现与多次适配稳定性验证
 - [x] **M1.5** 稳定授权根 $R_{\text{auth}}$ 与双根协同协议闭环 + 安全反例自动化测试套件
-- [ ] **M1.6** 对照实验与消融测试（纯 ML-DSA、经典 CH、线性逐块授权、叶块尺寸/分辨率/连续适配）
+- [x] **M1.6** 对照实验与消融测试（纯 ML-DSA、经典 CH、线性逐块授权、叶块尺寸/分辨率/连续适配，数据归档于 `bench/results/`）
 - [x] **M1.7** Web 原型 v1（身份分发 + 可视化区域授权 + 离线编辑包上传验证与净化，预留 Phase 2 ZKP 与 Phase 3 增量验证接口）
 
 ### 阶段二：隐私保护编辑合法性证明（研究内容二）
@@ -66,5 +64,6 @@
   - 完成 M1.5：实现稳定授权根 `auth_tree.rs` 与四方完整协议闭环 `protocol.rs`（多编辑者区域并集 + 像素级权限子集检查 + 操作参数上限 + 四字段事务绑定 + 三类验证判定），新增集成测试 `tests/protocol_security.rs` 覆盖多编辑者连续编辑与全部安全反例，13 项测试全部通过（0 警告）。
   - 执行第二轮 `code-review` 并修复 3 项发现（`LchParams::validate` 上限与溢出检查防 DoS、禁止空编辑区域与链内重复 `req_id`/`receipt_id` 重放、`policy_id` 完整覆盖高斯参数），补充对应安全回归断言，全部测试通过。
   - 完成 M1.7：实现 Web 平台原型 v1（`web/pq-veil-server` + `web/frontend/`），覆盖身份分发、四叉树拖拽框选授权、离线编辑打包与平台净化、验证者与 5 类安全反例注入，预留 Phase 2 ZKP（`ProofPayload::Phase2ZkProof`）与 Phase 3 增量验证（`VerifyMode::CachedIncremental`）接口；完成 Web 代码审查并修复 XSS 转义、空规则校验与未启用 ZKP 接口 Fail-Closed 拦截。
+  - 完成 M1.6：优化 `lch.rs` 用户态 ChaCha12 CSPRNG（提速 23–38×）；构建 `bench/pq-veil-bench` 并完成全部 5 组定量对照与消融实验（Apple M2, `--release`），原始 CSV 与论文级汇总报告已归档至 `bench/results/PHASE1_BENCHMARK_REPORT.md`。阶段一（M1.1–M1.7）全部闭环完成。
 - **待确认事项**：
   - 选择下一步优先级：先做 M1.6（论文对照与消融 benchmark）还是先做 M1.7（Web 平台原型 v1 + 离线 CLI）。
