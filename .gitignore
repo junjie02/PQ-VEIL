@@ -33,3 +33,4 @@ review-output/
 *.jpeg
 *.bmp
 !docs/assets/*.png
+!bench/results/figures/*.png
