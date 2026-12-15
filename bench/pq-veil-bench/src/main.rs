@@ -287,20 +287,18 @@ fn main() {
         2.0 * (pq128.beta_sq as f64).sqrt() / (pq128.q() as f64)
     );
 
-    println!("Generating shared PQ-128 LCH keypair for Exp 1/3/4/5...");
-    let t_kg = Instant::now();
-    let shared_pq128_kp = LchKeyPair::generate(pq128.clone()).unwrap();
-    let pq128_keygen_ms = t_kg.elapsed().as_secs_f64() * 1000.0;
-    println!("  PQ-128 LCH KeyGen: {:.1} ms", pq128_keygen_ms);
-
     let only_exp5 = std::env::args().any(|a| a == "--only-exp5");
     if !only_exp5 {
+        println!("Generating shared PQ-128 LCH keypair for Exp 1/3/4...");
+        let t_kg = Instant::now();
+        let shared_pq128_kp = LchKeyPair::generate(pq128.clone()).unwrap();
+        println!("  Std-SIS PQ-128 KeyGen: {:.1} ms", t_kg.elapsed().as_secs_f64() * 1000.0);
         run_exp1_security_matrix(out_dir, &shared_pq128_kp);
         run_exp2_area_shape_complexity(out_dir);
         run_exp3_blocksize_resolution(out_dir, &shared_pq128_kp);
         run_exp4_consecutive_edits(out_dir, &shared_pq128_kp);
     }
-    run_exp5_baseline_comparison(out_dir, &shared_pq128_kp, pq128_keygen_ms);
+    run_exp5_baseline_comparison(out_dir);
 
     println!("=== All 5 rigorous experiments completed. Results saved in bench/results/ ===");
 }
@@ -817,9 +815,10 @@ fn run_exp4_consecutive_edits(out_dir: &Path, ch_kp: &LchKeyPair) {
 }
 
 /// Experiment 5: Strict Apples-to-Apples >=128-bit Security Baseline Comparison
-/// (512x512, b=32, n_leaves=256, 10% contiguous region = 36 editable leaves, compact binary sizes, ZERO placeholders).
-fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_keygen_ms: f64) {
-    println!("[Exp 5] Running strict 128-bit apples-to-apples baseline comparison (512x512, b=32, 10% edit)...");
+/// (512x512, b=32, n_leaves=256, 10% contiguous region = 36 editable leaves).
+/// Both B3 (1D Linear) and PQ-VEIL (Quadtree Dual-Root) use the EXACT SAME Module-SIS PQ-128 primitive!
+fn run_exp5_baseline_comparison(out_dir: &Path) {
+    println!("[Exp 5] Running strict 128-bit controlled baseline comparison (all PQ CH use Module-SIS PQ-128)...");
     let mut csv = File::create(out_dir.join("exp5_baseline_comparison.csv")).unwrap();
     writeln!(
         csv,
@@ -948,17 +947,26 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
     .unwrap();
 
     // =========================================================================
-    // B3: 1D Linear Flat Block Authorization with the EXACT SAME PQ-128 LCH & ML-DSA
-    // (No quadtree hierarchy: flat manifest of all 256 block commitments signed directly)
+    // Shared Module-SIS PQ-128 primitive for BOTH B3 (1D Linear) and PQ-VEIL (Quadtree Dual-Root)
     // =========================================================================
-    let pq128_params = &pq128_kp.pk.params;
-    let img_id_b3 = derive_img_id(&issuer_cert.ml_dsa_pk, b"b3-linear", &layout.layout_hash());
-    let policy_id_b3 = hash_tagged(b"B3:policy", &[&img_id_b3]);
-    let mut b3_rands: BTreeMap<usize, pq_veil_core::lch::LchRandomness> = BTreeMap::new();
+    let msis_params = MlchParams::pq_128();
+    let mut msis_kp = MlchKeyPair::generate(msis_params.clone()).unwrap();
+    let msis_keygen = measure(5, || {
+        msis_kp = MlchKeyPair::generate(msis_params.clone()).unwrap();
+    });
+    let single_r_msis = msis_params.randomness_compact_bytes();
+
+    // =========================================================================
+    // B3: 1D Linear Flat Block Authorization with the EXACT SAME Module-SIS PQ-128 & ML-DSA-65
+    // =========================================================================
+    let img_id_b3 = derive_img_id(&issuer_cert.ml_dsa_pk, b"b3-linear-msis", &layout.layout_hash());
+    let policy_id_b3 = hash_tagged(b"B3:policy", &[&img_id_b3, &msis_kp.pk.digest()]);
+    let mut b3_rands: BTreeMap<usize, MlchRandomness> = BTreeMap::new();
     let mut b3_manifest = Vec::new();
     let mut b3_cert_sig = issuer_sk.sign(CTX_AUTH_CERT, b"init").unwrap();
 
-    let b3_sign = measure(3, || {
+    let b3_sign = measure(5, || {
+        let _pid = hash_tagged(b"B3:policy", &[&img_id_b3, &msis_kp.pk.digest()]);
         b3_rands.clear();
         b3_manifest = Vec::with_capacity(layout.num_leaves() * 32);
         for idx in 0..layout.num_leaves() {
@@ -969,8 +977,8 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
             let ctx = leaf_context_digest(&img_id_b3, &policy_id_b3, &path, &mh_mask);
             if region.leaves[idx].is_editable_leaf() {
                 let tag = leaf_ch_tag(&img_id_b3, &policy_id_b3, &path, &mh_mask);
-                let r = pq_veil_core::lch::LchRandomness::sample_initial(pq128_params).unwrap();
-                let c = pq128_kp.pk.hash(&tag, &mh, &r).unwrap();
+                let r = MlchRandomness::sample_initial(&msis_params).unwrap();
+                let c = msis_kp.pk.hash(&tag, &mh, &r).unwrap();
                 b3_manifest.extend_from_slice(&hash_tagged(DOMAIN_LEAF_AUTH_CH, &[&ctx, &c.to_bytes()]));
                 b3_rands.insert(idx, r);
             } else {
@@ -984,7 +992,7 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
     let mut b3_rands_new = b3_rands.clone();
     let mut b3_rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &b3_manifest[..32]).unwrap();
 
-    let b3_sanitize = measure(3, || {
+    let b3_sanitize = measure(5, || {
         issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
         editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
         san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
@@ -997,16 +1005,17 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
             let tag = leaf_ch_tag(&img_id_b3, &policy_id_b3, &path, &mh_mask);
             let old_m = hash_raw_block(&padded_orig.extract_leaf(idx).unwrap());
             let new_m = hash_raw_block(&padded_new.extract_leaf(idx).unwrap());
-            let r_new = pq128_kp.sk.adapt(&pq128_kp.pk, &tag, &old_m, &b3_rands[&idx], &new_m).unwrap();
+            let r_new = msis_kp.sk.adapt(&msis_kp.pk, &tag, &old_m, &b3_rands[&idx], &new_m).unwrap();
             b3_rands_new.insert(idx, r_new);
         }
         b3_rec_sig = san_sk.sign(CTX_EDIT_RECEIPT, &b3_manifest[..32]).unwrap();
     });
 
-    let b3_verify = measure(3, || {
+    let b3_verify = measure(5, || {
         issuer_cert.verify_with_role(ca.public_key(), Role::Issuer).unwrap();
         editor_cert.verify_with_role(ca.public_key(), Role::Editor).unwrap();
         san_cert.verify_with_role(ca.public_key(), Role::Sanitizer).unwrap();
+        let _pid = hash_tagged(b"B3:policy", &[&img_id_b3, &msis_kp.pk.digest()]);
         let mut rebuilt_manifest = Vec::with_capacity(layout.num_leaves() * 32);
         for idx in 0..layout.num_leaves() {
             let blk = padded_new.extract_leaf(idx).unwrap();
@@ -1016,7 +1025,7 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
             let ctx = leaf_context_digest(&img_id_b3, &policy_id_b3, &path, &mh_mask);
             if region.leaves[idx].is_editable_leaf() {
                 let tag = leaf_ch_tag(&img_id_b3, &policy_id_b3, &path, &mh_mask);
-                let c = pq128_kp.pk.hash(&tag, &mh, &b3_rands_new[&idx]).unwrap();
+                let c = msis_kp.pk.hash(&tag, &mh, &b3_rands_new[&idx]).unwrap();
                 rebuilt_manifest.extend_from_slice(&hash_tagged(DOMAIN_LEAF_AUTH_CH, &[&ctx, &c.to_bytes()]));
             } else {
                 rebuilt_manifest.extend_from_slice(&hash_tagged(DOMAIN_LEAF_AUTH_FIXED, &[&ctx, &mh]));
@@ -1028,120 +1037,21 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
         san_cert.ml_dsa_pk.verify(CTX_EDIT_RECEIPT, &b3_manifest[..32], &b3_rec_sig).unwrap();
     });
 
-    let single_r_pq128 = pq128_params.randomness_compact_bytes();
     writeln!(
         csv,
-        "B3_Linear_Flat_PQ128,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_pq128},{:.2}",
-        pq128_keygen_ms,
+        "B3_Linear_Flat_ModuleSIS,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_msis},{:.2}",
+        msis_keygen.median_ms,
         b3_sign.median_ms,
         b3_sanitize.median_ms,
         b3_verify.median_ms,
-        pq128_params.pk_compact_bytes() as f64 / 1024.0,
-        (compact_receipt_bytes(outcome.write_leaves.len(), single_r_pq128) + b3_manifest.len()) as f64 / 1024.0
+        msis_params.pk_compact_bytes() as f64 / 1024.0,
+        (compact_receipt_bytes(outcome.write_leaves.len(), single_r_msis) + b3_manifest.len()) as f64 / 1024.0
     )
     .unwrap();
 
     // =========================================================================
-    // PQ-VEIL (Formal >=128-bit PQ-128 SIS + ML-DSA-65 + Quadtree Dual Roots)
+    // PQ-VEIL Module-SIS (Formal >=128-bit M-SIS PQ-128 + Quadtree Dual Roots)
     // =========================================================================
-    let img_id_pq = derive_img_id(&issuer_cert.ml_dsa_pk, b"pqveil-pq128", &layout.layout_hash());
-    let policy_pq = RegionPolicy {
-        img_id: img_id_pq,
-        layout_hash: layout.layout_hash(),
-        rules: vec![EditorRule {
-            editor_id: "editor".into(),
-            allowed_region: region.clone(),
-            allowed_ops: vec![OpRule::BoxBlur { max_radius: 2 }],
-        }],
-        ch_pk: pq128_kp.pk.clone(),
-    };
-
-    let mut cert_opt = None;
-    let mut rand0_opt = None;
-    let pq_sign = measure(3, || {
-        let (c, r) = sign_auth(
-            ca.public_key(),
-            issuer_cert.clone(),
-            &issuer_sk,
-            &img,
-            layout.clone(),
-            policy_pq.clone(),
-        )
-        .unwrap();
-        cert_opt = Some(c);
-        rand0_opt = Some(r);
-    });
-    let cert = cert_opt.unwrap();
-    let rand0 = rand0_opt.unwrap();
-
-    let bundle = create_edit_bundle(
-        "req-pq128",
-        &cert,
-        editor_cert.clone(),
-        &editor_sk,
-        &img,
-        region.clone(),
-        EditOp::BoxBlur { radius: 2 },
-    )
-    .unwrap();
-    let img1 = RgbImage::new(
-        bundle.edited_width,
-        bundle.edited_height,
-        bundle.edited_rgb_data.clone(),
-    )
-    .unwrap();
-
-    let mut rec_opt = None;
-    let mut rand1_opt = None;
-    let pq_san = measure(3, || {
-        let (rec, r1) = sanitize_edit(
-            "rec-pq128",
-            ca.public_key(),
-            &cert,
-            san_cert.clone(),
-            &san_sk,
-            &pq128_kp.sk,
-            &img,
-            &rand0,
-            &bundle,
-        )
-        .unwrap();
-        rec_opt = Some(rec);
-        rand1_opt = Some(r1);
-    });
-    let rec = rec_opt.unwrap();
-    let rand1 = rand1_opt.unwrap();
-    let step = EditStep {
-        request: bundle.request,
-        receipt: rec.clone(),
-    };
-
-    let pq_ver = measure(3, || {
-        verify_auth(ca.public_key(), &cert, &img1, &rand1, std::slice::from_ref(&step)).unwrap();
-    });
-
-    writeln!(
-        csv,
-        "PQ_VEIL_StdSIS_PQ128,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_pq128},{:.2}",
-        pq128_keygen_ms,
-        pq_sign.median_ms,
-        pq_san.median_ms,
-        pq_ver.median_ms,
-        pq128_params.pk_compact_bytes() as f64 / 1024.0,
-        compact_receipt_bytes(rec.adapted_randomness.len(), single_r_pq128) as f64 / 1024.0
-    )
-    .unwrap();
-
-    // =========================================================================
-    // PQ-VEIL Module-SIS (Formal >=128-bit M-SIS PQ-128: N=256, d=2 => n_eff=512, q=2^22)
-    // Exact same quadtree dual-root + full CA/Issuer/Editor/Sanitizer ML-DSA-65 verification
-    // + canonical pk.digest() policy binding (70.5 KB pk => <0.1ms hash overhead!)
-    // =========================================================================
-    let msis_params = MlchParams::pq_128();
-    let mut msis_kp = MlchKeyPair::generate(msis_params.clone()).unwrap();
-    let msis_keygen = measure(5, || {
-        msis_kp = MlchKeyPair::generate(msis_params.clone()).unwrap();
-    });
     let img_id_m = derive_img_id(&issuer_cert.ml_dsa_pk, b"pqveil-msis128", &layout.layout_hash());
     let policy_id_m = hash_tagged(b"PQVEIL:msis_policy", &[&img_id_m, &msis_kp.pk.digest()]);
 
@@ -1200,10 +1110,9 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
         assert_eq!(rebuilt, msis_r_auth);
     });
 
-    let single_r_msis = msis_params.randomness_compact_bytes();
     writeln!(
         csv,
-        "PQ_VEIL_ModuleSIS_PQ128,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_msis},{:.2}",
+        "PQ_VEIL_ModuleSIS,128-bit-PQ,true,true,{:.3},{:.3},{:.3},{:.3},{:.2},{single_r_msis},{:.2}",
         msis_keygen.median_ms,
         msis_sign.median_ms,
         msis_san.median_ms,
@@ -1222,15 +1131,11 @@ fn run_exp5_baseline_comparison(out_dir: &Path, pq128_kp: &LchKeyPair, pq128_key
         b2_sign.median_ms, b2_sanitize.median_ms, b2_verify.median_ms
     );
     println!(
-        "  B3 (1D Linear StdSIS):      sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms",
-        b3_sign.median_ms, b3_sanitize.median_ms, b3_verify.median_ms
+        "  B3 (1D Linear Module-SIS):  keygen={:.1}ms, sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms, pk={:.1}KB",
+        msis_keygen.median_ms, b3_sign.median_ms, b3_sanitize.median_ms, b3_verify.median_ms, msis_params.pk_compact_bytes() as f64 / 1024.0
     );
     println!(
-        "  PQ-VEIL (StdSIS PQ128):     keygen={:.1}ms, sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms, pk={:.1}KB",
-        pq128_keygen_ms, pq_sign.median_ms, pq_san.median_ms, pq_ver.median_ms, pq128_params.pk_compact_bytes() as f64 / 1024.0
-    );
-    println!(
-        "  PQ-VEIL (ModuleSIS PQ128):  keygen={:.1}ms, sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms, pk={:.1}KB",
+        "  PQ-VEIL (Quadtree M-SIS):   keygen={:.1}ms, sign={:.1}ms, sanitize={:.1}ms, verify={:.1}ms, pk={:.1}KB",
         msis_keygen.median_ms, msis_sign.median_ms, msis_san.median_ms, msis_ver.median_ms, msis_params.pk_compact_bytes() as f64 / 1024.0
     );
 }
