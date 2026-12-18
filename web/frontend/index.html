@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PQ-VEIL · 后量子图像区域授权与可验证编辑平台</title>
+  <title>PQ-VEIL · 后量子图像局部可验证编辑平台</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -11,23 +11,31 @@
     <div class="brand">
       <div class="brand-logo">PQ</div>
       <div>
-        <h1>PQ-VEIL <span class="ver-badge">Schema v1.0</span></h1>
-        <p class="subtitle">Post-Quantum Verifiable Editing for Image Local-regions</p>
+        <h1>PQ-VEIL <span class="ver-badge">v3.0 · 全阶段闭环</span></h1>
+        <p class="subtitle">Post-Quantum Verifiable Editing for Image Local-regions (ML-DSA-65 + MP12-LCH + HierFold-PQ)</p>
       </div>
     </div>
     <div class="status-pills">
-      <span class="pill pill-ok">Phase 1: 后量子区域授权 ✓</span>
-      <span class="pill pill-reserved" title="VersionedEditBundle.proof_payload 已预留 Phase2ZkProof 接口">Phase 2: ZKP 后端 [接口已预留]</span>
-      <span class="pill pill-reserved" title="VerifyMode.cached_incremental 已预留接口">Phase 3: 增量验证 [接口已预留]</span>
+      <span class="pill pill-ok" id="pill-p1">Phase 1: 后量子区域授权 ✓</span>
+      <span class="pill pill-ok" id="pill-p2">Phase 2: HierFold-PQ 128-bit ZKP ✓</span>
+      <span class="pill pill-ok" id="pill-p3">Phase 3: 可信缓存增量验证 ✓</span>
       <span class="pill pill-mono" id="ca-fp">CA: 加载中...</span>
     </div>
   </header>
 
+  <div class="guide-banner">
+    <div class="guide-text">
+      <strong>交互式全链路演示：</strong>
+      按「① 身份分发 → ② 区域授权签发 → ③ 离线编辑 + HierFold-PQ 零知识证明 + 平台净化 → ④ 独立验证 &amp; 增量加速 / 6 类攻击拦截」四步体验完整后量子系统。
+    </div>
+    <button class="btn btn-accent btn-sm" id="btn-quick-demo">🚀 一键初始化演示场景</button>
+  </div>
+
   <nav class="tabs">
-    <button class="tab-btn active" data-tab="identities">① 身份分发中心 (CA)</button>
-    <button class="tab-btn" data-tab="issuer">② 授权者工作台 (Issuer)</button>
-    <button class="tab-btn" data-tab="editor">③ 离线编辑与平台净化 (Editor → Sanitizer)</button>
-    <button class="tab-btn" data-tab="verifier">④ 验证者与安全反例实验 (Verifier)</button>
+    <button class="tab-btn active" data-tab="identities"><span class="step-num">1</span> 身份分发中心 (CA)</button>
+    <button class="tab-btn" data-tab="issuer"><span class="step-num">2</span> 授权者工作台 (Issuer)</button>
+    <button class="tab-btn" data-tab="editor"><span class="step-num">3</span> 离线编辑 · ZKP · 净化 (Editor → Sanitizer)</button>
+    <button class="tab-btn" data-tab="verifier"><span class="step-num">4</span> 增量验证与安全攻防 (Verifier)</button>
   </nav>
 
   <div id="toast" class="toast hidden"></div>
@@ -37,8 +45,8 @@
     <section id="tab-identities" class="tab-panel active">
       <div class="grid-2">
         <div class="card">
-          <h2>签发新的 ML-DSA-65 身份</h2>
-          <p class="hint">平台 CA 使用 NIST FIPS 204 ML-DSA-65 签发身份证书；编辑者可下载离线私钥包在本地独立签名。</p>
+          <h2>签发新的 ML-DSA-65 后量子身份</h2>
+          <p class="hint">平台 CA 使用 NIST FIPS 204 <code>ML-DSA-65</code> 签发角色绑定证书；编辑者可导出离线私钥包，在本地断网环境中独立签署编辑请求。</p>
           <div class="form-row">
             <label>用户标识 (user_id)</label>
             <input type="text" id="id-user-input" placeholder="例如：editor_charlie 或 issuer_news" />
@@ -65,9 +73,12 @@
         <div class="card">
           <div class="row-between">
             <h2>平台已注册身份列表</h2>
-            <button class="btn btn-sm" id="btn-refresh-ids">刷新</button>
+            <div class="btn-group">
+              <button class="btn btn-sm" id="btn-refresh-ids">刷新</button>
+              <button class="btn btn-sm btn-primary" data-goto-tab="issuer">下一步：前往区域授权 →</button>
+            </div>
           </div>
-          <p class="hint">系统已预置 4 个演示角色（医院授权者、两位编辑者 Alice/Bob、平台净化服务），可直接开始实验。</p>
+          <p class="hint">系统已预置 4 个演示角色（医院授权者、编辑者 Alice/Bob、平台净化服务），无需手动创建即可直接进入下一步。</p>
           <table class="data-table">
             <thead>
               <tr>
@@ -90,18 +101,18 @@
           <div class="row-between">
             <h2>图像加载与四叉树区域框选</h2>
             <div class="btn-group">
-              <button class="btn btn-sm btn-accent" id="btn-load-sample">加载内置 128×128 测试样图</button>
+              <button class="btn btn-sm btn-accent" id="btn-load-sample">加载 128×128 演示样图</button>
               <label class="btn btn-sm file-label">
                 上传本地图片
                 <input type="file" id="issuer-file-input" accept="image/png,image/jpeg" hidden />
               </label>
             </div>
           </div>
-          <p class="hint">在画布上<strong>按住鼠标左键拖拽</strong>即可框选当前规则的授权区域；系统实时叠绘四叉树网格（<span class="legend-green">绿=完整可编辑叶块</span>，<span class="legend-yellow">黄=边界掩码叶块</span>）。</p>
+          <p class="hint">在画布上<strong>按住鼠标左键拖拽</strong>即可框选授权区域；系统实时叠绘四叉树网格（<span class="legend-green">绿=完整可编辑叶块</span>，<span class="legend-yellow">黄=边界掩码叶块</span>）。</p>
           <div class="canvas-wrap">
             <canvas id="issuer-canvas" width="384" height="384"></canvas>
           </div>
-          <div class="canvas-meta" id="issuer-canvas-meta">请先点击「加载内置 128×128 测试样图」或上传图片</div>
+          <div class="canvas-meta" id="issuer-canvas-meta">请点击「加载 128×128 演示样图」或「一键载入双编辑者预设」开始</div>
         </div>
 
         <div class="card">
@@ -118,7 +129,7 @@
             <div class="form-row">
               <label>四叉树叶块尺寸 (block_size)</label>
               <select id="auth-block-size">
-                <option value="8">8 × 8</option>
+                <option value="8">8 × 8（更细粒度）</option>
                 <option value="16" selected>16 × 16（推荐）</option>
                 <option value="32">32 × 32</option>
               </select>
@@ -126,8 +137,8 @@
             <div class="form-row">
               <label>格基 LCH 参数档位</label>
               <select id="auth-lch-profile">
-                <option value="fast_test" selected>fast_test (n=32, m=512, 极速演示)</option>
-                <option value="standard">standard (n=64, m=1152, 标准基准)</option>
+                <option value="fast_test" selected>fast_test (n=32, 极速演示)</option>
+                <option value="standard">standard (n=64, 标准基准)</option>
               </select>
             </div>
           </div>
@@ -142,9 +153,9 @@
             <div class="form-row">
               <label>允许操作与参数上限</label>
               <div class="checkbox-row">
-                <label><input type="checkbox" id="op-allow-blur" checked /> BoxBlur (max_r=<input type="number" id="op-max-radius" value="2" min="1" max="16" class="tiny-num" />)</label>
+                <label><input type="checkbox" id="op-allow-blur" checked /> BoxBlur (≤<input type="number" id="op-max-radius" value="2" min="1" max="16" class="tiny-num" />)</label>
                 <label><input type="checkbox" id="op-allow-redact" /> Redact</label>
-                <label><input type="checkbox" id="op-allow-mosaic" /> Mosaic (max_cell=<input type="number" id="op-max-cell" value="8" min="2" max="32" class="tiny-num" />)</label>
+                <label><input type="checkbox" id="op-allow-mosaic" /> Mosaic (≤<input type="number" id="op-max-cell" value="8" min="2" max="32" class="tiny-num" />)</label>
               </div>
             </div>
           </div>
@@ -156,8 +167,8 @@
           </div>
           <div class="btn-group">
             <button class="btn btn-sm" id="btn-add-rule">+ 添加该条规则</button>
-            <button class="btn btn-sm" id="btn-add-dual-preset">一键载入双编辑者预设 (Alice 模糊 + Bob 遮挡)</button>
-            <button class="btn btn-sm btn-danger" id="btn-clear-rules">清空规则</button>
+            <button class="btn btn-sm btn-accent" id="btn-add-dual-preset">⚡ 一键载入双编辑者预设 (Alice 模糊 + Bob 遮挡)</button>
+            <button class="btn btn-sm btn-danger" id="btn-clear-rules">清空</button>
           </div>
 
           <ul id="rules-list" class="rule-list"></ul>
@@ -177,18 +188,27 @@
             <label><strong>选择已授权图像：</strong></label>
             <select id="editor-image-select"></select>
           </div>
-          <button class="btn btn-sm" id="btn-refresh-images-editor">刷新列表</button>
+          <div class="btn-group">
+            <button class="btn btn-sm" id="btn-refresh-images-editor">刷新列表</button>
+            <button class="btn btn-sm btn-primary" data-goto-tab="verifier">下一步：前往验证者 →</button>
+          </div>
         </div>
       </div>
 
       <div class="grid-2-wide">
         <!-- Left: Offline Editor -->
         <div class="card">
-          <h2>① 编辑者离线端（生成 <code>EditBundle</code>）</h2>
-          <p class="hint">虚线框为各编辑者获准区域。请在画布上拖拽框选本次实际要编辑的范围（<strong>故意框超界或选超限参数可用于测试越权拦截</strong>）。</p>
+          <h2>① 编辑者离线端（编辑 + HierFold-PQ 证明打包）</h2>
+          <p class="hint">虚线框为获准区域。可直接在画布拖拽框选，或点击下方快捷按钮一键填充合法/越权区域。</p>
           <div class="canvas-wrap">
             <canvas id="editor-canvas" width="384" height="384"></canvas>
           </div>
+
+          <div class="btn-group" style="margin: 10px 0;">
+            <button class="btn btn-sm btn-accent" id="btn-fill-allowed-rect">✓ 一键填入该编辑者合法区域</button>
+            <button class="btn btn-sm btn-warn" id="btn-fill-outofbounds-rect">⚠ 一键测试越界编辑（应被拦截）</button>
+          </div>
+
           <div class="form-grid">
             <div class="form-row">
               <label>当前编辑者身份</label>
@@ -205,7 +225,7 @@
           </div>
           <div class="form-grid" id="offline-op-param-row">
             <div class="form-row">
-              <label id="offline-param-label">模糊半径 radius</label>
+              <label id="offline-param-label">模糊半径 radius (1..32)</label>
               <input type="number" id="offline-param-val" value="2" min="1" max="32" />
             </div>
             <div class="form-row">
@@ -218,12 +238,24 @@
               </div>
             </div>
           </div>
-          <button class="btn btn-primary btn-full" id="btn-create-bundle">离线执行编辑并签名打包 (CreateEditBundle)</button>
+
+          <label class="zkp-toggle">
+            <input type="checkbox" id="enable-hierfold-zkp" checked />
+            <div>
+              <strong>启用 Phase 2 HierFold-PQ 128-bit 后量子零知识证明</strong>
+              <div class="zkp-sub">同步证明 C1（原图根绑定）+ C2（新图根绑定）+ C3（算子/LogUp 合法变换），验证者无需原图即可核验。</div>
+            </div>
+          </label>
+
+          <button class="btn btn-primary btn-full" id="btn-create-bundle">离线执行编辑并生成零知识证明包 (CreateEditBundle)</button>
 
           <div id="bundle-preview-box" class="result-box hidden">
             <div class="row-between">
-              <strong>离线材料包已生成 (<code>VersionedEditBundle v1.0</code>)</strong>
-              <button class="btn btn-sm" id="btn-download-bundle">下载 Bundle JSON</button>
+              <strong>离线材料包已生成 (<code>VersionedEditBundle</code>)</strong>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-accent" id="btn-quick-submit">立即提交右侧净化 →</button>
+                <button class="btn btn-sm" id="btn-download-bundle">下载 JSON</button>
+              </div>
             </div>
             <div class="preview-pair">
               <div>
@@ -237,13 +269,13 @@
 
         <!-- Right: Platform Sanitizer -->
         <div class="card">
-          <h2>② 平台净化服务（验证并格基适配 <code>SanitizeEdit</code>）</h2>
-          <p class="hint">平台接收离线打包的 <code>EditBundle</code>，核验身份/策略/边界/证明占位后，利用 MP12-LCH 陷门适配受影响叶块，确保稳定授权根 <strong>R_auth 严格不变</strong>。</p>
+          <h2>② 平台净化服务（核验 ZKP 并格基适配 <code>SanitizeEdit</code>）</h2>
+          <p class="hint">平台接收离线打包的 <code>EditBundle</code>，核验身份、策略、边界及 <strong>HierFold-PQ 128-bit 零知识证明</strong>，并利用 MP12-LCH 陷门适配受影响叶块，确保稳定授权根 <strong>R_auth 严格不变</strong>。</p>
 
           <div class="btn-group" style="margin-bottom: 12px;">
             <button class="btn btn-accent" id="btn-submit-bundle">提交左侧材料包执行净化</button>
             <label class="btn btn-sm file-label">
-              导入外部 Bundle JSON 提交
+              导入外部 Bundle JSON
               <input type="file" id="import-bundle-file" accept="application/json" hidden />
             </label>
           </div>
@@ -258,24 +290,37 @@
       </div>
     </section>
 
-    <!-- TAB 4: Verifier & Security Counterexamples -->
+    <!-- TAB 4: Verifier & Phase 3 Incremental Cache & Security Demo -->
     <section id="tab-verifier" class="tab-panel">
       <div class="card toolbar-card">
         <div class="row-between">
           <div class="inline-field">
             <label><strong>选择待验证图像：</strong></label>
             <select id="verifier-image-select"></select>
+            <span id="verifier-cache-badge" class="pill pill-reserved">未缓存</span>
           </div>
-          <button class="btn btn-sm" id="btn-refresh-images-verifier">刷新列表</button>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-accent" id="btn-compare-modes">⚡ 一键对比 Full vs. 增量加速</button>
+            <button class="btn btn-sm btn-danger" id="btn-clear-cache">清空验证缓存</button>
+            <button class="btn btn-sm" id="btn-refresh-images-verifier">刷新</button>
+          </div>
         </div>
+      </div>
+
+      <div id="compare-modes-box" class="card compare-bench-card hidden">
+        <div class="row-between">
+          <h2>⚡ Phase 3 性能实测对比：首次完整验证 (Full) vs. 可信缓存增量验证 (CachedIncremental)</h2>
+          <span class="pill pill-ok" id="compare-speedup-pill">加速比 --×</span>
+        </div>
+        <div id="compare-bars-wrap" class="compare-bars"></div>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h2>独立验证者核验 (<code>VerifyAuth</code>)</h2>
+          <h2>独立验证者核验 (<code>VerifyAuth + HierFold-PQ</code>)</h2>
           <div class="compare-pair">
             <div>
-              <div class="mini-label">原始授权图像 (R_orig)</div>
+              <div class="mini-label">原始授权图像 (R_orig · 仅对照展示)</div>
               <img id="verify-orig-img" class="thumb-img-lg" alt="original" />
             </div>
             <div>
@@ -284,43 +329,62 @@
             </div>
           </div>
 
-          <div class="form-grid" style="margin-top: 14px;">
-            <div class="form-row">
-              <label>验证模式 (<code>VerifyMode</code>)</label>
-              <select id="verify-mode-select">
-                <option value="full" selected>Full（首次完整验证 · Phase 1 已启用）</option>
-                <option value="cached_incremental">CachedIncremental（可信缓存增量验证 · Phase 3 预留）</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label>安全反例注入实验 (仅内存模拟，不破坏真实状态)</label>
-              <select id="verify-fault-select">
-                <option value="none" selected>无注入（正常完整验证）</option>
-                <option value="tamper_immutable_pixel">反例 1：篡改不可编辑区 1 个像素 (1-bit LSB)</option>
-                <option value="tamper_boundary_readonly_pixel">反例 2：篡改边界掩码叶块内 1 个只读像素</option>
-                <option value="swap_leaf_randomness">反例 3：跨位置互换两个可编辑叶块的 LCH 随机量</option>
-                <option value="skip_intermediate_step">反例 4：跳过中间编辑步骤（破坏版本链连续性）</option>
-                <option value="drop_edit_chain">反例 5：丢弃编辑链（拿编辑后图像冒充原图）</option>
-                <option value="tamper_zk_proof">反例 6：篡改 HierFold-PQ 128-bit 零知识证明（格承诺错位）</option>
-              </select>
-            </div>
+          <div class="form-row" style="margin-top: 14px;">
+            <label>选择验证模式 (<code>VerifyMode</code>)</label>
+            <select id="verify-mode-select">
+              <option value="cached_incremental" selected>CachedIncremental（Phase 3 可信缓存增量验证 · 推荐）</option>
+              <option value="full">Full（首次完整验证 · 全树 O(n) 重算并刷新缓存）</option>
+            </select>
           </div>
 
-          <button class="btn btn-primary btn-full" id="btn-run-verify">执行密码学验证 (VerifyAuth)</button>
+          <button class="btn btn-primary btn-full" id="btn-run-verify">✓ 执行正常密码学验证</button>
+
+          <hr class="divider" />
+          <h3>🛡️ 6 类安全攻击一键模拟（仅内存注入，不破坏真实状态）</h3>
+          <p class="hint">点击任意攻击按钮，在当前所选验证模式（Full 或 CachedIncremental）下实时测试拦截效果：</p>
+          <div class="attack-grid">
+            <button class="btn btn-attack" data-fault="tamper_immutable_pixel">
+              <strong>攻击 1 · 不可编辑区 1px 篡改</strong>
+              <span>翻转不可编辑区 1-bit LSB</span>
+            </button>
+            <button class="btn btn-attack" data-fault="tamper_boundary_readonly_pixel">
+              <strong>攻击 2 · 边界只读像素篡改</strong>
+              <span>翻转边界掩码叶块内只读 1px</span>
+            </button>
+            <button class="btn btn-attack" data-fault="swap_leaf_randomness">
+              <strong>攻击 3 · 跨叶块随机量重放</strong>
+              <span>互换两个可编辑叶块的 LCH r</span>
+            </button>
+            <button class="btn btn-attack" data-fault="skip_intermediate_step">
+              <strong>攻击 4 · 跳过中间编辑版本</strong>
+              <span>删除链中首步破坏版本连续性</span>
+            </button>
+            <button class="btn btn-attack" data-fault="drop_edit_chain">
+              <strong>攻击 5 · 丢弃编辑链冒充原图</strong>
+              <span>清空编辑链提交修改后图像</span>
+            </button>
+            <button class="btn btn-attack" data-fault="tamper_zk_proof">
+              <strong>攻击 6 · 篡改 HierFold-PQ 证明</strong>
+              <span>翻转格承诺系数破坏 ZKP</span>
+            </button>
+          </div>
         </div>
 
         <div class="card">
-          <h2>验证判定结果与密码学详情</h2>
+          <h2>验证判定结果与 Phase 3 增量缓存遥测</h2>
           <div id="verify-verdict-box" class="verdict-placeholder">
-            选择图像并点击「执行密码学验证」查看三类确定性判定（<code>VerifiedOriginal</code> / <code>VerifiedEdited</code> / <code>IncompleteOrInvalid</code>）。
+            选择图像并点击「执行正常密码学验证」或任意「安全攻击模拟」，查看三类确定性判定（<code>VerifiedOriginal</code> / <code>VerifiedEdited</code> / <code>IncompleteOrInvalid</code>）与增量子树复用遥测。
           </div>
+
+          <div id="verify-telemetry-box" class="telemetry-grid hidden"></div>
+
           <hr class="divider" />
-          <h3>实验快捷对照清单</h3>
+          <h3>系统全流程验收指南</h3>
           <ul class="checklist">
-            <li><strong>正向测试 A</strong>：刚签发 <code>AuthCert</code> 后立即验证 → 应判定为 <code>VerifiedOriginal</code>。</li>
-            <li><strong>正向测试 B</strong>：Alice 局部模糊 + Bob 局部遮挡（连续 2 次编辑，原授权者全程不参与）→ <code>R_auth</code> 严格不变，判定为 <code>VerifiedEdited (edit_count=2)</code>。</li>
-            <li><strong>反例测试 C</strong>：在 Tab ③ 故意框选越界区域或参数超限（如 <code>radius=5</code>）→ 净化阶段立即拦截并报 <code>POLICY_VIOLATION</code>。</li>
-            <li><strong>反例测试 D</strong>：在 Tab ④ 依次选择 5 种内存注入反例 → 全部被判定为 <code>IncompleteOrInvalid</code> 并给出精确密码学错误码。</li>
+            <li><strong>正向验收 A</strong>：点击顶部「🚀 一键初始化演示场景」→ 自动加载样图、配置 Alice/Bob 规则并签发 <code>AuthCert</code>。</li>
+            <li><strong>正向验收 B</strong>：在 Tab ③ 保持 <code>HierFold-PQ 128-bit ZKP</code> 勾选，依次执行 Alice 模糊与 Bob 遮挡 → <code>R_auth</code> 严格不变且生成紧凑格基 ZKP。</li>
+            <li><strong>增量加速验收 C</strong>：在 Tab ④ 点击「⚡ 一键对比 Full vs. 增量加速」→ 直观观察可信缓存命中后的子树复用率与耗时对比。</li>
+            <li><strong>安全攻防验收 D</strong>：在 <code>Full</code> 和 <code>CachedIncremental</code> 两种模式下依次点击 6 类攻击按钮 → 100% 拦截并返回精确错误码。</li>
           </ul>
         </div>
       </div>

@@ -18,6 +18,10 @@ path = "src/phase2_bench.rs"
 name = "external-baselines-bench"
 path = "src/external_baselines_bench.rs"
 
+[[bin]]
+name = "phase3-bench"
+path = "src/phase3_bench.rs"
+
 [dependencies]
 pq-veil-core = { path = "../../core/pq-veil-core" }
 pq-veil-zk = { path = "../../core/pq-veil-zk" }

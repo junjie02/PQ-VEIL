@@ -1,4 +1,5 @@
 pub mod auth_tree;
+pub mod cache;
 pub mod error;
 pub mod hash;
 pub mod identity;

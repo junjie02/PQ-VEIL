@@ -203,6 +203,14 @@ pub struct VerifyResponse {
     pub edit_count: usize,
     pub zkp_verified_steps: usize,
     pub zkp_detail: Option<String>,
+    /// Phase 3 trusted-cache incremental verification telemetry.
+    pub cache_hit: bool,
+    pub total_leaves: usize,
+    pub recomputed_leaves: usize,
+    pub recomputed_internal_nodes: usize,
+    pub reused_leaves: usize,
+    pub verified_new_steps: usize,
+    pub cache_digest_bytes: usize,
     pub elapsed_ms: f64,
 }
 
@@ -238,6 +246,7 @@ pub struct ImageSummaryDto {
     pub editable_leaves_count: usize,
     pub total_leaves_count: usize,
     pub sign_elapsed_ms: f64,
+    pub cached_in_verifier: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

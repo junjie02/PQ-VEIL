@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="440" viewBox="0 0 920 440">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="460.0" y="28" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="16" font-weight="bold">Exp-P3-2: 10-Step Consecutive Editing E2E Verification (Auth + ML-DSA + HierFold-PQ 128-bit ZKP)</text>
+<text x="460.0" y="47" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="12">Full Verify grows linearly O(k + n) while CachedIncremental stays constant ~6-7 ms (up to 12.18x faster at Step 10)</text>
+<line x1="75" y1="378.0" x2="875" y2="378.0" stroke="#1e293b" stroke-width="1"/>
+<text x="65" y="382.0" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">0 ms</text>
+<line x1="75" y1="314.8" x2="875" y2="314.8" stroke="#1e293b" stroke-width="1"/>
+<text x="65" y="318.8" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">20 ms</text>
+<line x1="75" y1="251.6" x2="875" y2="251.6" stroke="#1e293b" stroke-width="1"/>
+<text x="65" y="255.6" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">40 ms</text>
+<line x1="75" y1="188.4" x2="875" y2="188.4" stroke="#1e293b" stroke-width="1"/>
+<text x="65" y="192.4" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">60 ms</text>
+<line x1="75" y1="125.2" x2="875" y2="125.2" stroke="#1e293b" stroke-width="1"/>
+<text x="65" y="129.2" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">80 ms</text>
+<line x1="75" y1="62.0" x2="875" y2="62.0" stroke="#1e293b" stroke-width="1"/>
+<text x="65" y="66.0" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="11">100 ms</text>
+<text x="75.0" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 1</text>
+<text x="163.9" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 2</text>
+<text x="252.8" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 3</text>
+<text x="341.7" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 4</text>
+<text x="430.6" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 5</text>
+<text x="519.4" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 6</text>
+<text x="608.3" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 7</text>
+<text x="697.2" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 8</text>
+<text x="786.1" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 9</text>
+<text x="875.0" y="398" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11">Step 10</text>
+<polyline fill="none" stroke="#f43f5e" stroke-width="2.6" points="75.0,245.7 163.9,230.5 252.8,213.1 341.7,197.4 430.6,181.7 519.4,165.8 608.3,150.1 697.2,133.9 786.1,116.9 875.0,103.2"/>
+<circle cx="75.0" cy="245.7" r="3.8" fill="#f43f5e"/>
+<circle cx="163.9" cy="230.5" r="3.8" fill="#f43f5e"/>
+<circle cx="252.8" cy="213.1" r="3.8" fill="#f43f5e"/>
+<circle cx="341.7" cy="197.4" r="3.8" fill="#f43f5e"/>
+<circle cx="430.6" cy="181.7" r="3.8" fill="#f43f5e"/>
+<circle cx="519.4" cy="165.8" r="3.8" fill="#f43f5e"/>
+<circle cx="608.3" cy="150.1" r="3.8" fill="#f43f5e"/>
+<circle cx="697.2" cy="133.9" r="3.8" fill="#f43f5e"/>
+<circle cx="786.1" cy="116.9" r="3.8" fill="#f43f5e"/>
+<circle cx="875.0" cy="103.2" r="3.8" fill="#f43f5e"/>
+<polyline fill="none" stroke="#3b82f6" stroke-width="2.6" points="75.0,316.4 163.9,302.6 252.8,279.5 341.7,271.5 430.6,255.6 519.4,239.1 608.3,223.2 697.2,210.2 786.1,194.1 875.0,176.8"/>
+<circle cx="75.0" cy="316.4" r="3.8" fill="#3b82f6"/>
+<circle cx="163.9" cy="302.6" r="3.8" fill="#3b82f6"/>
+<circle cx="252.8" cy="279.5" r="3.8" fill="#3b82f6"/>
+<circle cx="341.7" cy="271.5" r="3.8" fill="#3b82f6"/>
+<circle cx="430.6" cy="255.6" r="3.8" fill="#3b82f6"/>
+<circle cx="519.4" cy="239.1" r="3.8" fill="#3b82f6"/>
+<circle cx="608.3" cy="223.2" r="3.8" fill="#3b82f6"/>
+<circle cx="697.2" cy="210.2" r="3.8" fill="#3b82f6"/>
+<circle cx="786.1" cy="194.1" r="3.8" fill="#3b82f6"/>
+<circle cx="875.0" cy="176.8" r="3.8" fill="#3b82f6"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2.6" stroke-dasharray="6,3" points="75.0,357.0 163.9,354.4 252.8,355.7 341.7,356.2 430.6,354.4 519.4,355.4 608.3,355.8 697.2,355.9 786.1,355.3 875.0,355.4"/>
+<circle cx="75.0" cy="357.0" r="3.8" fill="#10b981"/>
+<circle cx="163.9" cy="354.4" r="3.8" fill="#10b981"/>
+<circle cx="252.8" cy="355.7" r="3.8" fill="#10b981"/>
+<circle cx="341.7" cy="356.2" r="3.8" fill="#10b981"/>
+<circle cx="430.6" cy="354.4" r="3.8" fill="#10b981"/>
+<circle cx="519.4" cy="355.4" r="3.8" fill="#10b981"/>
+<circle cx="608.3" cy="355.8" r="3.8" fill="#10b981"/>
+<circle cx="697.2" cy="355.9" r="3.8" fill="#10b981"/>
+<circle cx="786.1" cy="355.3" r="3.8" fill="#10b981"/>
+<circle cx="875.0" cy="355.4" r="3.8" fill="#10b981"/>
+<polyline fill="none" stroke="#34d399" stroke-width="2.6" stroke-dasharray="3,3" points="75.0,360.5 163.9,358.1 252.8,357.9 341.7,360.3 430.6,358.9 519.4,360.0 608.3,360.8 697.2,358.2 786.1,358.3 875.0,360.3"/>
+<circle cx="75.0" cy="360.5" r="3.8" fill="#34d399"/>
+<circle cx="163.9" cy="358.1" r="3.8" fill="#34d399"/>
+<circle cx="252.8" cy="357.9" r="3.8" fill="#34d399"/>
+<circle cx="341.7" cy="360.3" r="3.8" fill="#34d399"/>
+<circle cx="430.6" cy="358.9" r="3.8" fill="#34d399"/>
+<circle cx="519.4" cy="360.0" r="3.8" fill="#34d399"/>
+<circle cx="608.3" cy="360.8" r="3.8" fill="#34d399"/>
+<circle cx="697.2" cy="358.2" r="3.8" fill="#34d399"/>
+<circle cx="786.1" cy="358.3" r="3.8" fill="#34d399"/>
+<circle cx="875.0" cy="360.3" r="3.8" fill="#34d399"/>
+<text x="867.0" y="93.2" text-anchor="end" fill="#fda4af" font-family="monospace" font-size="11" font-weight="bold">87.0 ms</text>
+<text x="867.0" y="345.4" text-anchor="end" fill="#6ee7b7" font-family="monospace" font-size="11" font-weight="bold">7.1 ms (12.18x)</text>
+<rect x="83" y="66" width="375" height="86" fill="#0b1120" fill-opacity="0.88" stroke="#334155" rx="6"/>
+<line x1="91" y1="84" x2="115" y2="84" stroke="#f43f5e" stroke-width="2.6"/>
+<text x="123" y="88" fill="#e2e8f0" font-family="sans-serif" font-size="12">1024x1024 Full Verify (cum 646.1 ms)</text>
+<line x1="91" y1="103" x2="115" y2="103" stroke="#3b82f6" stroke-width="2.6"/>
+<text x="123" y="107" fill="#e2e8f0" font-family="sans-serif" font-size="12">512x512 Full Verify (cum 414.8 ms)</text>
+<line x1="91" y1="122" x2="115" y2="122" stroke="#10b981" stroke-width="2.6" stroke-dasharray="6,3"/>
+<text x="123" y="126" fill="#e2e8f0" font-family="sans-serif" font-size="12">1024x1024 CachedIncremental (cum 71.0 ms, 9.10x)</text>
+<line x1="91" y1="141" x2="115" y2="141" stroke="#34d399" stroke-width="2.6" stroke-dasharray="3,3"/>
+<text x="123" y="145" fill="#e2e8f0" font-family="sans-serif" font-size="12">512x512 CachedIncremental (cum 59.1 ms, 7.02x)</text>
+<line x1="75" y1="62" x2="75" y2="378" stroke="#475569"/>
+<line x1="75" y1="378" x2="875" y2="378" stroke="#475569"/>
+</svg>

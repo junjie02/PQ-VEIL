@@ -201,4 +201,54 @@ impl AuthTree {
     pub fn root(&self) -> Digest {
         self.levels[0][0]
     }
+
+    /// Atomically update a subset of leaf digests and recompute ONLY their ancestor internal nodes.
+    /// Returns `(new_root, recomputed_internal_nodes)`.
+    pub fn update_leaf_hashes(&mut self, updates: &[(usize, Digest)]) -> Result<(Digest, usize)> {
+        let depth = self.layout.depth;
+        let num_leaves = self.layout.num_leaves();
+        if updates.is_empty() {
+            return Ok((self.root(), 0));
+        }
+
+        // Validate all indices first for atomicity
+        for &(leaf_idx, _) in updates {
+            if leaf_idx >= num_leaves {
+                return Err(PqVeilError::LeafOutOfBounds {
+                    index: leaf_idx,
+                    num_leaves,
+                });
+            }
+        }
+
+        let mut dirty_indices = std::collections::BTreeSet::new();
+        for &(leaf_idx, digest) in updates {
+            self.levels[depth as usize][leaf_idx] = digest;
+            dirty_indices.insert(leaf_idx);
+        }
+
+        let mut recomputed_internal = 0usize;
+        for level in (0..depth).rev() {
+            let mut parent_dirty = std::collections::BTreeSet::new();
+            for &child_idx in &dirty_indices {
+                parent_dirty.insert(child_idx / 4);
+            }
+            for &parent_idx in &parent_dirty {
+                let path = QuadPath::from_leaf_index(parent_idx, level)?;
+                let base = parent_idx * 4;
+                let child_level = &self.levels[(level + 1) as usize];
+                let children = [
+                    child_level[base],
+                    child_level[base + 1],
+                    child_level[base + 2],
+                    child_level[base + 3],
+                ];
+                self.levels[level as usize][parent_idx] = Self::hash_internal(&path, &children);
+                recomputed_internal += 1;
+            }
+            dirty_indices = parent_dirty;
+        }
+
+        Ok((self.root(), recomputed_internal))
+    }
 }

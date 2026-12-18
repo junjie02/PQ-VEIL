@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use pq_veil_core::cache::TrustedVerifyCache;
 use pq_veil_core::hash::{digest_to_hex, hash_tagged};
 use pq_veil_core::identity::{IdentityAuthority, IdentityRecord, Role};
 use pq_veil_core::sig::MlDsaSecretKey;
@@ -31,6 +32,7 @@ pub struct AppState {
     pub ca: IdentityAuthority,
     pub identities: RwLock<BTreeMap<String, StoredIdentity>>,
     pub images: RwLock<BTreeMap<String, StoredImageRecord>>,
+    pub verify_cache: RwLock<TrustedVerifyCache>,
     pub seq_counter: RwLock<u64>,
 }
 
@@ -58,6 +60,7 @@ impl AppState {
             ca,
             identities: RwLock::new(identities),
             images: RwLock::new(BTreeMap::new()),
+            verify_cache: RwLock::new(TrustedVerifyCache::new()),
             seq_counter: RwLock::new(1),
         }
     }

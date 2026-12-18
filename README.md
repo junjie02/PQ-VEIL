@@ -6,7 +6,7 @@
 > **当前进度**：
 > - **阶段一（研究内容一，`v1.0-phase1`）**：已完成基于 `ML-DSA-65` + `Module-SIS Tagged MP12-LCH` + 四叉树双根的后量子区域授权引擎、Web 平台原型 v1、5 组严格 ≥128-bit 对照实验与论文级报告；
 > - **阶段二（研究内容二，`v2.1-phase2`）**：已提出并实现 **HierFold-PQ**（全链路 ≥128-bit 后量子安全：Goldilocks 环 $\kappa=8, n_{\text{eff}}=2048, \tau=24$，BHND 双轨延迟分解 + 四叉树 4-to-1 分层折叠 + LogUp 邻域单次注入 + 常数 1 轮 $\sqrt{m}$ 同环零知识 Decider + 2-parallel 度 4 多线性 Sumcheck），已完成 Web 端到端集成、7 组实测实验（含 `1024×1024` 百万像素大图及 PhotoProof / ZK-IMG / VIMz / Winterfell 第三方官方库同机实测）与论文级报告；
-> - **下一步（阶段三）**：可信缓存增量验证（`VerifyMode::CachedIncremental`）与端到端系统综合评测。
+> - **阶段三（研究内容三，`v3.0-phase3`）**：已完成可信子树缓存增量验证引擎（`TrustedVerifyCache` / `VerifyMode::CachedIncremental`）、用户友好型全流程引导式 Web 控制台 v3.0（一键初始化演示、HierFold-PQ ZKP 开关与指标卡、Full vs. 增量加速对比条、6 类攻击一键模拟）、以及跨分辨率与 10 步连续混合编辑端到端评测报告（`1024×1024` 单步最高 **12.18×**、10 步累计 **9.10×** 加速）。
 
 ---
 
@@ -14,6 +14,8 @@
 
 | 文档 / 成果 | 路径 | 说明 |
 | :--- | :--- | :--- |
+| **阶段三系统集成与增量验证报告（v3.0）** | [docs/PHASE3_SYSTEM_REPORT.md](docs/PHASE3_SYSTEM_REPORT.md) | 可信子树缓存增量验证设计、跨分辨率与 10 步连续混合编辑端到端实测（最高 **12.18×** 加速）、用户友好型 Web v3.0 说明 |
+| **阶段三实验数据与矢量图（2 份 CSV + 2 张 SVG）** | `bench/results/phase3/` | [图1 分辨率与面积加速](bench/results/phase3/figures/fig_p3_1_resolution_speedup.svg) · [图2 10步连续编辑曲线](bench/results/phase3/figures/fig_p3_2_consecutive_10edits.svg) |
 | **阶段二论文式技术与实验报告（v2.1 加固版）** | [docs/PHASE2_TECHNICAL_REPORT.md](docs/PHASE2_TECHNICAL_REPORT.md) | **HierFold-PQ** 4 项数学创新、3 大约束电路化与 Sumcheck、128-bit 提取范数证明、7 组实测（含 `1024×1024` 与第三方官方库对比） |
 | **阶段二协议与电路规范** | [docs/SPEC_PHASE2.md](docs/SPEC_PHASE2.md) | Goldilocks/`Rp64_256` 树哈希、DFS 状态机、三大整数算子约束与 CE-1..CE-7 安全反例矩阵 |
 | **阶段二实验数据（7 份 CSV）** | `bench/results/phase2/` | `exp_p2_1..7.csv`（单变量消融、面积扩展、LogUp 半径、形状 4 组、环微基准、`1024×1024` 高清图、5 大第三方库实测） |
@@ -65,10 +67,10 @@ PQ-VEIL/
 ## 快速复现命令
 
 ```bash
-# 1. 运行全工作区单元测试与安全反例集成测试（23 项测试，0 警告）
+# 1. 运行全工作区单元测试与安全反例集成测试（24 项测试，0 警告）
 cargo test --workspace --release
 
-# 2. 启动本地 Web 交互式认证与零知识验证平台（默认 http://127.0.0.1:8080）
+# 2. 启动本地 Web 交互式认证、零知识验证与增量加速平台（默认 http://127.0.0.1:8080）
 cargo run --release -p pq-veil-server
 
 # 3. 复现阶段一全部 5 组 128-bit 基准测试 & 生成图 1–4
@@ -78,5 +80,10 @@ python3 scripts/plot_phase1.py
 # 4. 复现阶段二全部 6 组消融（含 1024x1024）+ 5 大第三方主流库同机实测 & 生成图 1–7
 cargo run --release -p pq-veil-bench --bin phase2-bench
 cargo run --release -p pq-veil-bench --bin external-baselines-bench
+python3 scripts/plot_phase2.py
+
+# 5. 复现阶段三可信缓存增量验证跨分辨率与 10 步连续编辑端到端实测 & 生成阶段三矢量图
+cargo run --release -p pq-veil-bench --bin phase3-bench
+python3 scripts/plot_phase3.py
 python3 scripts/plot_phase2.py
 ```

@@ -7,11 +7,11 @@
 
 ## 一、当前状态总览
 
-- **当前阶段**：**阶段一（研究内容一：M1.1 ~ M1.7）已正式封板（Tag: `v1.0-phase1`）！下一阶段为阶段二（研究内容二：ZKP 编辑合法性证明）**
+- **当前阶段**：**全三阶段（Phase 1 + Phase 2 HierFold-PQ + Phase 3 可信缓存增量验证与用户友好型 Web 平台 v3.0）全部完成并正式封板（Tag: `v3.0-phase3`）！**
 - **最新进度**：
-  - 全套代码（`pq-veil-core` + `pq-veil-server` + `pq-veil-bench`）、Web 原型 v1、严格 ≥ 128-bit 统一 `Module-SIS PQ-128` 5 组控制变量实验、4 张出版级矢量图与完整论文式报告 `docs/PHASE1_TECHNICAL_REPORT.md` 均已完成最终审查并封板归档。
-- **下一步动作**：
-  - 启动 **阶段二（研究内容二：基于子树复用与块级折叠的图像编辑合法性零知识证明）** — **M2.1**：设计并实现非折叠联合树关系基线（空间覆盖、只读邻域认证、区域内确定性整数算子约束）。
+  - 阶段一（`v1.0-phase1`）：后量子区域授权（`ML-DSA-65 + Module-SIS Tagged MP12-LCH` + 四叉树双根）+ 5 组 128-bit 基准实验与报告；
+  - 阶段二（`v2.1-phase2`）：`HierFold-PQ` 128-bit 后量子格基零知识折叠（BHND 双轨延迟分解 + 四叉树 4-to-1 折叠 + LogUp 同态 Halo + 常数 1 轮 2D Ajtai Decider + 2-parallel 度 4 多线性 Sumcheck）+ 7 组实测（含 `1024×1024` 与 4 大第三方开源 ZK 库同机对比）；
+  - 阶段三（`v3.0-phase3`）：实现 `TrustedVerifyCache`（`core/pq-veil-core/src/cache.rs`）与 `VerifyMode::CachedIncremental` 增量验证引擎、用户友好型四步引导式 Web 控制台 v3.0（一键初始化演示、Full vs. 增量加速对比条、6 类攻击一键模拟），完成 `phase3-bench` 跨分辨率与 10 步连续编辑端到端实测（`1024×1024` 单步最高 **12.18×**、10 步累计 **9.10×** 加速）与报告 `docs/PHASE3_SYSTEM_REPORT.md`。
 
 ---
 
@@ -27,13 +27,14 @@
 - [x] **M1.7** Web 原型 v1（身份分发 + 可视化区域授权 + 离线编辑包上传验证与净化，预留 Phase 2 ZKP 与 Phase 3 增量验证接口）
 
 ### 阶段二：隐私保护编辑合法性证明（研究内容二）
-- [ ] **M2.1** 非折叠联合树关系基线（空间覆盖、只读邻域认证、区域内操作约束）
-- [ ] **M2.2** 深度优先块级折叠与证明后端接入
-- [ ] **M2.3** 区域形状、操作邻域与批处理消融实验
+- [x] **M2.1** 非折叠联合树关系基线（`Rp64_256` + 后序 DFS 状态机 + Winterfell PQ-128 STARK 对照）
+- [x] **M2.2** 提出并实现 **HierFold-PQ** 128-bit 格基零知识折叠（BHND + 4-to-1 + LogUp + 常数 1 轮 2D Ajtai Decider + 2-parallel 度 4 Sumcheck）
+- [x] **M2.3** 7 组完整消融实验（含 `1024×1024` 百万像素大图及 4 大真实第三方 ZK 库同机实测）与报告 `docs/PHASE2_TECHNICAL_REPORT.md`
 
 ### 阶段三：系统集成与端到端评测（研究内容三）
-- [ ] **M3.1** 将 ZK 证明无缝接入离线编辑包与 Web 平台净化/验证流程
-- [ ] **M3.2** 首次完整验证 vs 缓存增量验证实现与端到端性能评测
+- [x] **M3.1** 可信子树缓存增量验证引擎 `TrustedVerifyCache`（`VerifyMode::CachedIncremental`）与 6 类安全反例等价性验证
+- [x] **M3.2** 用户友好型 Web 控制台 v3.0（一键初始化演示、HierFold-PQ 指标卡、Full vs. 增量加速对比条、6 类攻击一键模拟）
+- [x] **M3.3** `phase3-bench` 跨分辨率与 10 步连续混合编辑端到端实测、SVG 图表与报告 `docs/PHASE3_SYSTEM_REPORT.md`
 
 ---
 

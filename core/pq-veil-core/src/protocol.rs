@@ -707,7 +707,7 @@ pub fn verify_auth_verdict(
     }
 }
 
-fn verify_auth_cert_only(platform_ca_pk: &MlDsaPublicKey, auth_cert: &AuthCert) -> Result<()> {
+pub(crate) fn verify_auth_cert_only(platform_ca_pk: &MlDsaPublicKey, auth_cert: &AuthCert) -> Result<()> {
     auth_cert
         .issuer_cert
         .verify_with_role(platform_ca_pk, Role::Issuer)?;
@@ -736,7 +736,7 @@ fn verify_auth_cert_only(platform_ca_pk: &MlDsaPublicKey, auth_cert: &AuthCert) 
         .verify(CTX_AUTH_CERT, &msg, &auth_cert.sig_issuer)
 }
 
-fn verify_edit_request_binding(auth_cert: &AuthCert, req: &EditRequest) -> Result<()> {
+pub(crate) fn verify_edit_request_binding(auth_cert: &AuthCert, req: &EditRequest) -> Result<()> {
     req.requested_region.validate()?;
     req.op.validate()?;
     let layout_hash = auth_cert.layout.layout_hash();
@@ -873,7 +873,7 @@ fn encode_edit_request_payload(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn encode_edit_receipt_payload(
+pub(crate) fn encode_edit_receipt_payload(
     receipt_id: &str,
     req_id: &str,
     img_id: &Digest,

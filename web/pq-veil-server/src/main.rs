@@ -23,7 +23,7 @@ use pq_veil_core::layout::{ImageLayout, LeafAuthKind, QuadPath, RegionMask};
 use pq_veil_core::lch::{LchKeyPair, LchParams};
 use pq_veil_core::ops::apply_edit;
 use pq_veil_core::protocol::{
-    create_edit_bundle, derive_img_id, sanitize_edit, sign_auth, verify_auth, EditStep, EditorRule,
+    create_edit_bundle, derive_img_id, sanitize_edit, sign_auth, EditStep, EditorRule,
     RegionPolicy, VerificationVerdict,
 };
 use pq_veil_core::tree::ContentTree;
@@ -65,7 +65,8 @@ async fn main() {
         .route("/auth/sign", post(api_sign_auth))
         .route("/offline/create-bundle", post(api_create_offline_bundle))
         .route("/sanitizer/submit", post(api_sanitizer_submit))
-        .route("/verifier/verify", post(api_verifier_verify));
+        .route("/verifier/verify", post(api_verifier_verify))
+        .route("/verifier/cache/clear", post(api_clear_cache));
 
     let app = Router::new()
         .nest("/api/v1", api_router)
@@ -169,17 +170,33 @@ fn decode_image_b64(input: &str) -> Result<RgbImage, String> {
 async fn api_status(State(state): State<SharedState>) -> impl IntoResponse {
     let id_count = state.identities.read().unwrap().len();
     let img_count = state.images.read().unwrap().len();
+    let cached_count = state.verify_cache.read().unwrap().len();
     Json(json!({
         "schema_version": SCHEMA_VERSION,
         "system": "PQ-VEIL",
         "ca_pk_fingerprint": state.ca_pk_fingerprint(),
         "identities_count": id_count,
         "images_count": img_count,
+        "cached_images_count": cached_count,
         "capabilities": {
             "phase1_pqc_auth": true,
-            "phase2_zkp_backend": false,
-            "phase3_incremental_verify": false
+            "phase2_zkp_backend": true,
+            "phase3_incremental_verify": true
         }
+    }))
+}
+
+async fn api_clear_cache(State(state): State<SharedState>) -> impl IntoResponse {
+    let prev = {
+        let mut cache = state.verify_cache.write().unwrap();
+        let n = cache.len();
+        cache.clear();
+        n
+    };
+    Json(json!({
+        "schema_version": SCHEMA_VERSION,
+        "cleared_entries": prev,
+        "message": format!("已清空 {prev} 条可信子树验证缓存")
     }))
 }
 
@@ -294,7 +311,7 @@ async fn api_issue_identity(
     .into_response()
 }
 
-fn summarize_image(rec: &StoredImageRecord) -> ImageSummaryDto {
+fn summarize_image(rec: &StoredImageRecord, cached_in_verifier: bool) -> ImageSummaryDto {
     let padded_curr = rec
         .current_image
         .pad_to_layout(&rec.auth_cert.layout)
@@ -324,12 +341,17 @@ fn summarize_image(rec: &StoredImageRecord) -> ImageSummaryDto {
         editable_leaves_count: union.editable_leaf_indices().len(),
         total_leaves_count: rec.auth_cert.layout.num_leaves(),
         sign_elapsed_ms: rec.sign_elapsed_ms,
+        cached_in_verifier,
     }
 }
 
 async fn api_list_images(State(state): State<SharedState>) -> impl IntoResponse {
     let guard = state.images.read().unwrap();
-    let list: Vec<ImageSummaryDto> = guard.values().map(summarize_image).collect();
+    let cache = state.verify_cache.read().unwrap();
+    let list: Vec<ImageSummaryDto> = guard
+        .values()
+        .map(|rec| summarize_image(rec, cache.contains(&rec.auth_cert.img_id)))
+        .collect();
     Json(json!({
         "schema_version": SCHEMA_VERSION,
         "images": list
@@ -352,7 +374,12 @@ async fn api_get_image(
         }
     };
 
-    let summary = summarize_image(rec);
+    let cached_in_verifier = state
+        .verify_cache
+        .read()
+        .unwrap()
+        .contains(&rec.auth_cert.img_id);
+    let summary = summarize_image(rec, cached_in_verifier);
     let orig_png_b64 = match rgb_to_png_b64(&rec.orig_image) {
         Ok(s) => s,
         Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "ENCODE_ERROR", e),
@@ -534,7 +561,7 @@ async fn api_sign_auth(
         sign_elapsed_ms: elapsed_ms,
     };
 
-    let summary = summarize_image(&stored);
+    let summary = summarize_image(&stored, false);
     state.images.write().unwrap().insert(img_id_hex, stored);
 
     Json(json!({
@@ -904,15 +931,6 @@ async fn api_verifier_verify(
     State(state): State<SharedState>,
     Json(req): Json<VerifyRequest>,
 ) -> impl IntoResponse {
-    if req.verify_mode == VerifyMode::CachedIncremental {
-        return api_err(
-            StatusCode::NOT_IMPLEMENTED,
-            "PHASE3_RESERVED",
-            "缓存增量验证接口已预留，将在研究内容三（阶段三）启用；当前请使用 Full 模式。",
-        );
-    }
-
-    let t0 = Instant::now();
     let guard = state.images.read().unwrap();
     let rec = match guard.get(&req.img_id_hex) {
         Some(r) => r,
@@ -1054,32 +1072,68 @@ async fn api_verifier_verify(
         }
     }
 
-    let padded = test_image.pad_to_layout(&rec.auth_cert.layout).unwrap();
-    let r_current_hex = digest_to_hex(
-        &ContentTree::build(rec.auth_cert.img_id, &padded)
-            .unwrap()
-            .root(),
+    // Start timing strictly around cryptographic + incremental cache + ZKP verification.
+    let t0 = Instant::now();
+    let commit_cache = req.fault_injection == FaultInjection::None;
+
+    let (prev_cached_steps, report) = {
+        let mut cache = state.verify_cache.write().unwrap();
+        let prev_steps = cache
+            .get(&rec.auth_cert.img_id)
+            .map(|e| e.cached_step_count)
+            .unwrap_or(0);
+        let rep_res = match req.verify_mode {
+            VerifyMode::Full => cache.verify_full_and_cache(
+                state.ca.public_key(),
+                &rec.auth_cert,
+                &test_image,
+                &test_rand,
+                &test_steps,
+                commit_cache,
+            ),
+            VerifyMode::CachedIncremental => cache.verify_incremental(
+                state.ca.public_key(),
+                &rec.auth_cert,
+                &test_image,
+                &test_rand,
+                &test_steps,
+                commit_cache,
+            ),
+        };
+        match rep_res {
+            Ok(rep) => (prev_steps, rep),
+            Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, error_code_of(&e), e.to_string()),
+        }
+    };
+
+    let auth_ok = matches!(
+        report.verdict,
+        VerificationVerdict::VerifiedOriginal { .. } | VerificationVerdict::VerifiedEdited { .. }
     );
 
-    let result = verify_auth(
-        state.ca.public_key(),
-        &rec.auth_cert,
-        &test_image,
-        &test_rand,
-        &test_steps,
-    );
-
-    // Phase 2: Original-image-free HierFold-PQ ZKP verification for every ZKP-backed edit step.
+    // Phase 2 + 3: Original-image-free HierFold-PQ ZKP verification.
+    // On a clean CachedIncremental hit, only verify newly appended delta ZKP steps!
     let mut zkp_verified_steps = 0usize;
     let mut zkp_error: Option<String> = None;
-    if result.is_ok() {
-        for (idx, opt_p) in test_zkps.iter().enumerate() {
+    if auth_ok {
+        let start_idx = if req.verify_mode == VerifyMode::CachedIncremental
+            && report.cache_hit
+            && req.fault_injection == FaultInjection::None
+        {
+            prev_cached_steps.min(test_zkps.len())
+        } else {
+            0
+        };
+        for (idx, opt_p) in test_zkps.iter().enumerate().skip(start_idx) {
             if let Some(zkp) = opt_p {
                 if let Err(e) = verify_hierfold(
                     zkp,
                     zkp.public_inputs.r_old,
                     zkp.public_inputs.r_new,
                 ) {
+                    if commit_cache {
+                        state.verify_cache.write().unwrap().remove(&rec.auth_cert.img_id);
+                    }
                     zkp_error = Some(format!(
                         "步骤 #{} HierFold-PQ 零知识验证失败（拦截篡改）: {e}",
                         idx + 1
@@ -1092,6 +1146,33 @@ async fn api_verifier_verify(
     }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
+    let r_current_hex = match &report.verdict {
+        VerificationVerdict::VerifiedOriginal { r_orig, .. } => digest_to_hex(r_orig),
+        VerificationVerdict::VerifiedEdited { r_current, .. } => digest_to_hex(r_current),
+        VerificationVerdict::IncompleteOrInvalid { .. } => {
+            let padded = test_image.pad_to_layout(&rec.auth_cert.layout).unwrap();
+            digest_to_hex(
+                &ContentTree::build(rec.auth_cert.img_id, &padded)
+                    .unwrap()
+                    .root(),
+            )
+        }
+    };
+
+    let mode_tag = if req.verify_mode == VerifyMode::CachedIncremental && report.cache_hit {
+        format!(
+            "【可信缓存命中：复用 {}/{} 叶块，仅重算 {} 叶块 + {} 内部节点】",
+            report.reused_leaves,
+            report.total_leaves,
+            report.recomputed_leaves,
+            report.recomputed_internal_nodes
+        )
+    } else if req.verify_mode == VerifyMode::CachedIncremental {
+        "【首次冷启动回退 Full 并已写入可信子树缓存】".to_string()
+    } else {
+        "【Full 完整验证，已刷新可信子树缓存】".to_string()
+    };
+
     let (verdict, ok, detail, error_code, edit_count, zkp_detail) = if let Some(zerr) = zkp_error {
         (
             "IncompleteOrInvalid".to_string(),
@@ -1102,20 +1183,22 @@ async fn api_verifier_verify(
             Some(zerr),
         )
     } else {
-        match result {
-            Ok(VerificationVerdict::VerifiedOriginal { .. }) => (
+        match report.verdict {
+            VerificationVerdict::VerifiedOriginal { .. } => (
                 "VerifiedOriginal".to_string(),
                 true,
-                "内容一致：来源签名有效，稳定授权根与原始内容根 R_orig 严格匹配。".to_string(),
+                format!("内容一致：来源签名有效，稳定授权根与原始内容根 R_orig 严格匹配。{mode_tag}"),
                 None,
                 0,
                 None,
             ),
-            Ok(VerificationVerdict::VerifiedEdited { edit_count, .. }) => {
+            VerificationVerdict::VerifiedEdited { edit_count, .. } => {
                 let zmsg = if zkp_verified_steps > 0 {
                     Some(format!(
-                        "无原图 HierFold-PQ 128-bit 零知识验证通过（{zkp_verified_steps}/{edit_count} 步：C1 原图根绑定 + C2 新图根绑定 + C3 算子/LogUp 约束全部成立）。"
+                        "无原图 HierFold-PQ 128-bit 零知识验证通过（本次校验 {zkp_verified_steps} 步：C1 原图根绑定 + C2 新图根绑定 + C3 算子/LogUp 约束全部成立）。"
                     ))
+                } else if req.verify_mode == VerifyMode::CachedIncremental && report.cache_hit && report.verified_new_steps == 0 {
+                    Some("可信缓存命中且无新增编辑步骤，历史 HierFold-PQ 证明已通过可信缓存免重复核验。".to_string())
                 } else {
                     None
                 };
@@ -1123,26 +1206,18 @@ async fn api_verifier_verify(
                     "VerifiedEdited".to_string(),
                     true,
                     format!(
-                        "已认证编辑：来源、{edit_count} 次编辑链、稳定授权根 R_auth 与 {zkp_verified_steps} 份 HierFold-PQ 零知识证明全部通过。"
+                        "已认证编辑：来源、{edit_count} 次编辑链与稳定授权根 R_auth 全部通过。{mode_tag}"
                     ),
                     None,
                     edit_count,
                     zmsg,
                 )
             }
-            Ok(VerificationVerdict::IncompleteOrInvalid { reason }) => (
+            VerificationVerdict::IncompleteOrInvalid { reason } => (
                 "IncompleteOrInvalid".to_string(),
                 false,
                 reason,
                 Some("INCOMPLETE_OR_INVALID".to_string()),
-                test_steps.len(),
-                None,
-            ),
-            Err(e) => (
-                "IncompleteOrInvalid".to_string(),
-                false,
-                e.to_string(),
-                Some(error_code_of(&e).to_string()),
                 test_steps.len(),
                 None,
             ),
@@ -1163,6 +1238,13 @@ async fn api_verifier_verify(
         edit_count,
         zkp_verified_steps,
         zkp_detail,
+        cache_hit: report.cache_hit,
+        total_leaves: report.total_leaves,
+        recomputed_leaves: report.recomputed_leaves,
+        recomputed_internal_nodes: report.recomputed_internal_nodes,
+        reused_leaves: report.reused_leaves,
+        verified_new_steps: report.verified_new_steps,
+        cache_digest_bytes: report.cache_digest_bytes,
         elapsed_ms,
     })
     .into_response()
