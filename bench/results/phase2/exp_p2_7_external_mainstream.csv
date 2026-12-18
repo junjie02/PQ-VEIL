@@ -1,0 +1,11 @@
+resolution,scheme,library,post_quantum,transparent,setup_ms,prove_ms,verify_ms,proof_kb,notes
+64x64,PhotoProof,ark-groth16 0.5 (BN254),No,No,595.827,160.332,0.831,0.125,full_image_28672_r1cs
+64x64,ZK-IMG,halo2_proofs 0.4.2 (Pasta),No,Yes,792.741,328.816,10.171,1.938,full_image_8192_rows
+64x64,VIMz,nova-snark 0.76.0 (Pallas/Vesta),No,Yes,1706.572,4764.046,85.255,9.917,full_scan_8_steps
+64x64,Winterfell-STARK,winterfell 0.13.1 (PQ-128),Yes,Yes,0.000,20.217,0.764,69.421,chunked_2_chunks
+64x64,HierFold-PQ,PQ-VEIL v2.1 (Module-SIS PQ-128),Yes,Yes,0.000,17.558,3.128,67.266,ext_2^45.0
+128x128,PhotoProof,ark-groth16 0.5 (BN254),No,No,1968.572,705.774,0.835,0.125,full_image_114688_r1cs
+128x128,ZK-IMG,halo2_proofs 0.4.2 (Pasta),No,Yes,3535.461,1066.852,36.009,2.062,full_image_32768_rows
+128x128,VIMz,nova-snark 0.76.0 (Pallas/Vesta),No,Yes,1691.730,5369.310,80.177,9.917,full_scan_16_steps
+128x128,Winterfell-STARK,winterfell 0.13.1 (PQ-128),Yes,Yes,0.000,50.687,1.372,123.195,chunked_3_chunks
+128x128,HierFold-PQ,PQ-VEIL v2.1 (Module-SIS PQ-128),Yes,Yes,0.000,41.314,5.000,101.516,ext_2^44.9

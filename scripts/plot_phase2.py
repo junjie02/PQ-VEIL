@@ -454,6 +454,99 @@ def plot_fig6_mainstream_comparison():
         f.write("\n".join(svg))
 
 
+def plot_fig7_real_external_libraries():
+    """Plot real third-party mainstream ZK libraries benchmarked on Apple M2:
+    PhotoProof (ark-groth16), ZK-IMG (halo2_proofs), VIMz (nova-snark), Winterfell STARK, HierFold-PQ."""
+    path = os.path.join(IN_DIR, "exp_p2_7_external_mainstream.csv")
+    if not os.path.exists(path):
+        return
+    rows = read_csv("exp_p2_7_external_mainstream.csv")
+    w, h = 940, 410
+    svg = [svg_header(w, h, "Fig. 7: Real Third-Party Mainstream Libraries Benchmark on Apple M2 (BoxBlur r=2, 10% Edit)")]
+    svg.append('<text class="subtitle" x="470" y="46" text-anchor="middle">ark-groth16 (PhotoProof) vs. halo2_proofs (ZK-IMG) vs. nova-snark (VIMz) vs. winterfell (STARK) vs. HierFold-PQ (Ours)</text>')
+
+    schemes = [
+        ("PhotoProof", "PhotoProof (ark-groth16)", "#ef4444"),
+        ("ZK-IMG", "ZK-IMG (halo2_proofs)", "#f59e0b"),
+        ("VIMz", "VIMz (nova-snark)", "#8b5cf6"),
+        ("Winterfell-STARK", "Winterfell STARK (PQ-128)", "#2563eb"),
+        ("HierFold-PQ", "HierFold-PQ (Ours, PQ-128)", "#10b981"),
+    ]
+    res_list = ["64x64", "128x128"]
+    data = {(r["resolution"], r["scheme"]): r for r in rows}
+
+    # Left panel: Prover time (ms) on 64x64 and 128x128
+    x0, y0, pw, ph = 75, 80, 380, 235
+    max_t = max(float(r["prove_ms"]) for r in rows) * 1.15
+    for i in range(5):
+        y = y0 + ph - ph * i / 4.0
+        val = max_t * i / 4.0
+        svg.append(f'<line class="grid" x1="{x0}" y1="{y:.1f}" x2="{x0+pw}" y2="{y:.1f}"/>')
+        svg.append(f'<text class="tick" x="{x0-8}" y="{y+4:.1f}" text-anchor="end">{val:.0f}</text>')
+    svg.append(f'<line class="axis" x1="{x0}" y1="{y0}" x2="{x0}" y2="{y0+ph}"/>')
+    svg.append(f'<line class="axis" x1="{x0}" y1="{y0+ph}" x2="{x0+pw}" y2="{y0+ph}"/>')
+    svg.append(f'<text class="label" x="{x0-54}" y="{y0+ph/2:.1f}" transform="rotate(-90,{x0-54},{y0+ph/2:.1f})" text-anchor="middle">Prover Time (ms)</text>')
+
+    grp_w = pw / len(res_list)
+    bw = (grp_w - 26) / len(schemes)
+    for ri, res in enumerate(res_list):
+        gx = x0 + ri * grp_w + 13
+        svg.append(f'<text class="tick" x="{gx+(grp_w-26)/2:.1f}" y="{y0+ph+18}" text-anchor="middle">{res} Image (10% BoxBlur)</text>')
+        for si, (skey, _, color) in enumerate(schemes):
+            v = float(data[(res, skey)]["prove_ms"])
+            bh = max(3.0, (v / max_t) * ph)
+            bx = gx + si * bw
+            by = y0 + ph - bh
+            svg.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw-3:.1f}" height="{bh:.1f}" fill="{color}" rx="2"/>')
+            svg.append(f'<text class="val" x="{bx+(bw-3)/2:.1f}" y="{by-4:.1f}" text-anchor="middle">{v:.0f}</text>')
+
+    # Right panel: Setup + Prover Total Cold-Start Time (ms) on 128x128 (highlights trusted/key setup cost!)
+    rx0, ry0, rw, rh = 525, 80, 380, 235
+    totals_128 = []
+    for skey, _, _ in schemes:
+        r = data[("128x128", skey)]
+        totals_128.append(float(r["setup_ms"]) + float(r["prove_ms"]))
+    max_tot = max(totals_128) * 1.15
+    for i in range(5):
+        y = ry0 + rh - rh * i / 4.0
+        val = max_tot * i / 4.0
+        svg.append(f'<line class="grid" x1="{rx0}" y1="{y:.1f}" x2="{rx0+rw}" y2="{y:.1f}"/>')
+        svg.append(f'<text class="tick" x="{rx0-8}" y="{y+4:.1f}" text-anchor="end">{val:.0f}</text>')
+    svg.append(f'<line class="axis" x1="{rx0}" y1="{ry0}" x2="{rx0}" y2="{ry0+rh}"/>')
+    svg.append(f'<line class="axis" x1="{rx0}" y1="{ry0+rh}" x2="{rx0+rw}" y2="{ry0+rh}"/>')
+    svg.append(f'<text class="label" x="{rx0-54}" y="{ry0+rh/2:.1f}" transform="rotate(-90,{rx0-54},{ry0+rh/2:.1f})" text-anchor="middle">128x128 Setup + Prove (ms)</text>')
+
+    sbw = 48
+    sgap = (rw - sbw * len(schemes)) / (len(schemes) + 1)
+    for si, (skey, _, color) in enumerate(schemes):
+        r = data[("128x128", skey)]
+        setup_v = float(r["setup_ms"])
+        prove_v = float(r["prove_ms"])
+        tot_v = setup_v + prove_v
+        bh_tot = max(3.0, (tot_v / max_tot) * rh)
+        bh_prove = max(2.0, (prove_v / max_tot) * rh)
+        bx = rx0 + sgap * (si + 1) + sbw * si
+        # Setup part (lighter opacity) + Prove part (solid)
+        by_tot = ry0 + rh - bh_tot
+        by_prove = ry0 + rh - bh_prove
+        svg.append(f'<rect x="{bx:.1f}" y="{by_tot:.1f}" width="{sbw}" height="{bh_tot:.1f}" fill="{color}" fill-opacity="0.35" rx="2"/>')
+        svg.append(f'<rect x="{bx:.1f}" y="{by_prove:.1f}" width="{sbw}" height="{bh_prove:.1f}" fill="{color}" rx="2"/>')
+        svg.append(f'<text class="val" x="{bx+sbw/2:.1f}" y="{by_tot-4:.1f}" text-anchor="middle">{tot_v:.0f}</text>')
+        short_lbl = skey.replace("Winterfell-", "")
+        svg.append(f'<text class="tick" x="{bx+sbw/2:.1f}" y="{ry0+rh+16}" text-anchor="middle" style="font-size:10px;">{short_lbl}</text>')
+
+    lx = 35
+    ly = 368
+    for _, lbl, color in schemes:
+        svg.append(f'<rect x="{lx}" y="{ly-10}" width="11" height="11" fill="{color}" rx="2"/>')
+        svg.append(f'<text class="legend" x="{lx+15}" y="{ly}">{lbl}</text>')
+        lx += 182
+    svg.append('<text class="subtitle" x="470" y="395" text-anchor="middle">Right panel: solid bar = Prover time, translucent top = Trusted/Circuit Setup time (0 ms for STARK &amp; HierFold-PQ)</text>')
+    svg.append("</svg>")
+    with open(os.path.join(OUT_DIR, "fig_p2_7_real_external_libraries.svg"), "w", encoding="utf-8") as f:
+        f.write("\n".join(svg))
+
+
 if __name__ == "__main__":
     plot_fig1_hierfold_ablation()
     plot_fig2_area_scaling()
@@ -461,4 +554,5 @@ if __name__ == "__main__":
     plot_fig4_shape_4group()
     plot_fig5_1024_hd_ablation()
     plot_fig6_mainstream_comparison()
-    print(f"Generated 6 Phase 2 vector SVG figures in {OUT_DIR}/")
+    plot_fig7_real_external_libraries()
+    print(f"Generated Phase 2 vector SVG figures in {OUT_DIR}/")
