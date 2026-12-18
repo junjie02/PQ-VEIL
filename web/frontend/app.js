@@ -962,8 +962,12 @@ $('btn-compare-modes').addEventListener('click', async () => {
       const speedup = fullMs / incMs;
       const maxMs = Math.max(fullMs, incMs);
 
+      const incLabel = resInc.recomputed_leaves === 0
+        ? `热缓存重验，复用 ${Number(resInc.reused_leaves)}/${Number(resInc.total_leaves)}`
+        : `增量更新，复用 ${Number(resInc.reused_leaves)}/${Number(resInc.total_leaves)}`;
+
       $('compare-modes-box').classList.remove('hidden');
-      $('compare-speedup-pill').textContent = `增量加速 ${speedup.toFixed(1)}×`;
+      $('compare-speedup-pill').textContent = `加速比 ${speedup.toFixed(1)}×`;
       $('compare-bars-wrap').innerHTML = `
         <div class="bar-row">
           <span><strong>Full</strong>（全树 ${Number(resFull.recomputed_leaves)} 叶块）</span>
@@ -971,10 +975,11 @@ $('btn-compare-modes').addEventListener('click', async () => {
           <span class="mono"><strong>${fullMs.toFixed(2)} ms</strong></span>
         </div>
         <div class="bar-row">
-          <span><strong>CachedIncremental</strong>（复用 ${Number(resInc.reused_leaves)}/${Number(resInc.total_leaves)}）</span>
+          <span><strong>CachedIncremental</strong>（${incLabel}）</span>
           <div class="bar-track"><div class="bar-fill-inc" style="width:${Math.max(4, (incMs / maxMs * 100)).toFixed(1)}%"></div></div>
           <span class="mono" style="color:#4ade80"><strong>${incMs.toFixed(2)} ms</strong></span>
         </div>
+        <div class="hint" style="margin:2px 0 0;">提示：此对比测试同一版本下的全树重算 vs. 热缓存命中重验；若在 Tab ③ 再执行 1 次新局部编辑后直接点击「执行正常密码学验证」，可观察真实增量叶块更新耗时。</div>
       `;
       showToast(`对比完成：Full ${fullMs.toFixed(2)} ms → 增量缓存 ${incMs.toFixed(2)} ms (${speedup.toFixed(1)}× 加速)`);
     } catch (e) {

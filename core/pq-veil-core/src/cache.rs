@@ -30,10 +30,13 @@ pub struct TrustedImageCacheEntry {
     pub img_id: Digest,
     pub r_auth: Digest,
     pub policy_id: Digest,
+    pub cached_ca_pk: MlDsaPublicKey,
+    pub cached_auth_cert: AuthCert,
     pub cached_tree: ContentTree,
     pub cached_auth_tree: AuthTree,
     pub cached_image: RgbImage,
     pub cached_randomness: BTreeMap<usize, LchRandomness>,
+    pub cached_prefix_steps: Vec<EditStep>,
     pub cached_step_count: usize,
     pub last_r_content: Digest,
     pub seen_req_ids: BTreeSet<String>,
@@ -162,11 +165,14 @@ impl TrustedVerifyCache {
                 img_id: auth_cert.img_id,
                 r_auth: auth_cert.r_auth,
                 policy_id: auth_cert.policy_id,
+                cached_ca_pk: ca_pk.clone(),
+                cached_auth_cert: auth_cert.clone(),
                 last_r_content: content_tree.root(),
                 cached_tree: content_tree,
                 cached_auth_tree: auth_tree,
                 cached_image: candidate_img.clone(),
                 cached_randomness: current_randomness.clone(),
+                cached_prefix_steps: steps.to_vec(),
                 cached_step_count: steps.len(),
                 seen_req_ids,
                 seen_receipt_ids,
@@ -219,7 +225,10 @@ impl TrustedVerifyCache {
             Some(e)
                 if e.r_auth == auth_cert.r_auth
                     && e.policy_id == auth_cert.policy_id
-                    && steps.len() >= e.cached_step_count =>
+                    && e.cached_ca_pk == *ca_pk
+                    && e.cached_auth_cert == *auth_cert
+                    && steps.len() >= e.cached_step_count
+                    && steps[..e.cached_step_count] == e.cached_prefix_steps[..] =>
             {
                 e.clone()
             }
@@ -514,10 +523,13 @@ impl TrustedVerifyCache {
                     img_id: auth_cert.img_id,
                     r_auth: auth_cert.r_auth,
                     policy_id: auth_cert.policy_id,
+                    cached_ca_pk: ca_pk.clone(),
+                    cached_auth_cert: auth_cert.clone(),
                     cached_tree: content_tree,
                     cached_auth_tree: auth_tree,
                     cached_image: candidate_img.clone(),
                     cached_randomness: current_randomness.clone(),
+                    cached_prefix_steps: steps.to_vec(),
                     cached_step_count: steps.len(),
                     last_r_content: new_content_root,
                     seen_req_ids,
@@ -799,6 +811,38 @@ mod tests {
             .unwrap();
         assert!(matches!(
             rep_skip.verdict,
+            VerificationVerdict::IncompleteOrInvalid { .. }
+        ));
+
+        // 9. Security Counterexample F: Tamper AuthCert policy.rules while keeping policy_id unchanged
+        let mut forged_cert = auth_cert.clone();
+        forged_cert.policy.rules[0].allowed_region =
+            RegionMask::from_rect(layout.clone(), 0, 0, 64, 64);
+        let rep_forged_cert = cache
+            .verify_incremental(ca.public_key(), &forged_cert, &img2, &rand2, &steps, false)
+            .unwrap();
+        assert!(!rep_forged_cert.cache_hit);
+        assert!(matches!(
+            rep_forged_cert.verdict,
+            VerificationVerdict::IncompleteOrInvalid { .. }
+        ));
+
+        // 10. Security Counterexample G: Tamper historical prefix step[0] while keeping steps.len() unchanged
+        let mut tampered_prefix = steps.clone();
+        tampered_prefix[0].request.req_id = "req-1-forged".into();
+        let rep_prefix = cache
+            .verify_incremental(
+                ca.public_key(),
+                &auth_cert,
+                &img2,
+                &rand2,
+                &tampered_prefix,
+                false,
+            )
+            .unwrap();
+        assert!(!rep_prefix.cache_hit);
+        assert!(matches!(
+            rep_prefix.verdict,
             VerificationVerdict::IncompleteOrInvalid { .. }
         ));
     }

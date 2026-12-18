@@ -4,7 +4,7 @@
 //! (`VerifyMode::CachedIncremental` vs. `VerifyMode::Full`):
 //! - Exp-P3-1: Resolution & Edit-Area Scaling (256x256, 512x512, 1024x1024; 1.6%..25.0% edit area)
 //! - Exp-P3-2: 10-Step Consecutive Editing Cumulative Verification + Full E2E Pipeline Breakdown
-//!             (ML-DSA-65 + Tagged MP12-LCH + HierFold-PQ 128-bit ZKP + CachedIncremental Verify)
+//!   (ML-DSA-65 + Tagged MP12-LCH + HierFold-PQ 128-bit ZKP + CachedIncremental Verify)
 
 use std::fs::{self, File};
 use std::io::Write;
