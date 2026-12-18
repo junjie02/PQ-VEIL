@@ -102,6 +102,7 @@
     1. 全链路挑战集升级为统一 128-bit 稀疏三元集 $\mathcal{S}_{24}$（$|\mathcal{S}_{24}| \approx 2^{135.4} > 2^{128}$）；
     2. 模块秩升级为 $\kappa = 8$（$n_{\text{eff}} = 2048, \log_2 \beta_{\text{SIS}} \le 54.9$），Decider 重构为 Greyhound/LaBRADOR 风格**常数 1 轮 $\sqrt{m}\times\sqrt{m}$ 二维矩阵折叠**（消除 $\log_2 m$ 轮指数级 Extraction Slack，实测知识提取范数 $\beta_{\text{ext}} = 2^{42.9\text{–}43.5} \ll 2^{52} < 2^{54.9}$）；
     3. 新增 `core/pq-veil-zk/src/hierfold/sumcheck.rs`，实现真实 **2-parallel 度 4 多线性 Sumcheck ZeroCheck** 密码学绑定像素级非线性约束，并将余数与松弛量比特分解真实打包入低轨维数 $m_1$；
-    4. 重跑全部 6 组消融实验（含 `1024×1024` 高清大图），刷新全部 5 张矢量图与 `docs/PHASE2_TECHNICAL_REPORT.md`，全工作区 23/23 测试 0 警告通过，打标签 `v2.1-phase2` 推送。
+    4. 重跑全部 6 组消融实验（含 `1024×1024` 高清大图），刷新全部 5 张矢量图与 `docs/PHASE2_TECHNICAL_REPORT.md`，全工作区 23/23 测试 0 警告通过，打标签 `v2.1-phase2`；
+    5. 新增 `bench/pq-veil-bench/src/external_baselines_bench.rs`，在 Apple M2 上直接实测 4 个真实第三方官方 ZKP 库（`ark-groth16 0.5.0` / `halo2_proofs 0.4.2` / `nova-snark 0.76.0` / `winterfell 0.13.1`）与 `HierFold-PQ` 的正面对比（归档 `exp_p2_7_external_mainstream.csv` 与图 6/图 7），并清理仓库临时审查产物、更新 `README.md` 归档提交。
 - **下一步计划**：
   - 进入 **阶段三（研究内容三）**：实现可信缓存增量验证（`VerifyMode::CachedIncremental`）与端到端系统综合评测。
