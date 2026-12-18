@@ -365,10 +365,100 @@ def plot_fig5_1024_hd_ablation():
         f.write("\n".join(svg))
 
 
+def plot_fig6_mainstream_comparison():
+    """Dedicated head-to-head comparison of HierFold-PQ against mainstream external paradigms
+    (all measured on identical hardware, identical 128-bit PQ security, BoxBlur r=2)."""
+    rows_256 = read_csv("exp_p2_2_area_scaling.csv")
+    rows_1024 = read_csv("exp_p2_6_1024_hd_ablation.csv")
+
+    # Extract 256x256 (50% edit) and 1024x1024 (6.3% edit) BoxBlur(r=2) real measurements:
+    m256 = {r["scheme"]: r for r in rows_256 if r["area_pct"] == "50.0%"}
+    m1024 = {r["scheme"]: r for r in rows_1024 if r["area_pct"] == "6.3%" and r["op"] == "BoxBlur(r=2)"}
+
+    # 4 Mainstream paradigms compared head-to-head:
+    # 1. Full-Image No-Reuse Folding (VIMz-style scan topology on 128-bit lattice: A0 on 1024^2)
+    # 2. Generic Lattice Combo (SuperNeo/LF+ + Akita+Whiteout direct combo: A1)
+    # 3. Hash-Based Transparent STARK (Winterfell 0.13.1 PQ-128 G4 Continuation)
+    # 4. HierFold-PQ (Ours: A4)
+    w, h = 920, 410
+    svg = [svg_header(w, h, "Fig. 6: Head-to-Head vs. Mainstream Post-Quantum Paradigms (1024x1024 HD, BoxBlur r=2, 128-bit PQ)")]
+    svg.append('<text class="subtitle" x="460" y="46" text-anchor="middle">Same Image (1024x1024, 6.3% Edit), Same Operator, Same Apple M2  |  Left: Prover Time (ms)  |  Right: Proof Size (KB) &amp; Verify (ms)</text>')
+
+    paradigms = [
+        ("A0_FullImg_Single2to1", "Full-Image Folding\n(VIMz-style Scan)", "#9ca3af"),
+        ("A1_Reuse_Single2to1", "Generic Lattice Combo\n(SuperNeo+Akita Style)", "#f59e0b"),
+        ("STARK_PQ128_G4", "Hash-Based STARK\n(Winterfell PQ-128)", "#2563eb"),
+        ("A4_HierFoldPQ_Full", "HierFold-PQ\n(Ours)", "#10b981"),
+    ]
+
+    # Left panel: Prover time (ms)
+    x0, y0, pw, ph = 70, 82, 360, 235
+    vals_t = [float(m1024[k]["prove_ms"]) for k, _, _ in paradigms]
+    max_t = max(vals_t) * 1.15
+    for i in range(5):
+        y = y0 + ph - ph * i / 4.0
+        val = max_t * i / 4.0
+        svg.append(f'<line class="grid" x1="{x0}" y1="{y:.1f}" x2="{x0+pw}" y2="{y:.1f}"/>')
+        svg.append(f'<text class="tick" x="{x0-8}" y="{y+4:.1f}" text-anchor="end">{val:.0f}</text>')
+    svg.append(f'<line class="axis" x1="{x0}" y1="{y0}" x2="{x0}" y2="{y0+ph}"/>')
+    svg.append(f'<line class="axis" x1="{x0}" y1="{y0+ph}" x2="{x0+pw}" y2="{y0+ph}"/>')
+    svg.append(f'<text class="label" x="{x0-50}" y="{y0+ph/2:.1f}" transform="rotate(-90,{x0-50},{y0+ph/2:.1f})" text-anchor="middle">Prover Time (ms)</text>')
+
+    bw = 56
+    gap = (pw - bw * len(paradigms)) / (len(paradigms) + 1)
+    for idx, (k, lbl, color) in enumerate(paradigms):
+        v = float(m1024[k]["prove_ms"])
+        bh = (v / max_t) * ph
+        bx = x0 + gap * (idx + 1) + bw * idx
+        by = y0 + ph - bh
+        svg.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="{bh:.1f}" fill="{color}" rx="3"/>')
+        svg.append(f'<text class="val" x="{bx+bw/2:.1f}" y="{by-5:.1f}" text-anchor="middle">{v:.0f} ms</text>')
+        lines = lbl.split("\n")
+        svg.append(f'<text class="tick" x="{bx+bw/2:.1f}" y="{y0+ph+16}" text-anchor="middle" style="font-size:10px;">{lines[0]}</text>')
+        svg.append(f'<text class="tick" x="{bx+bw/2:.1f}" y="{y0+ph+29}" text-anchor="middle" style="font-size:9px;fill:#6b7280;">{lines[1]}</text>')
+
+    # Right panel: Proof size (KB) + Verify ms annotated inside bar
+    rx0, ry0, rw, rh = 520, 82, 360, 235
+    vals_kb = [float(m1024[k]["proof_kb"]) for k, _, _ in paradigms]
+    max_kb = max(vals_kb) * 1.15
+    for i in range(5):
+        y = ry0 + rh - rh * i / 4.0
+        val = max_kb * i / 4.0
+        svg.append(f'<line class="grid" x1="{rx0}" y1="{y:.1f}" x2="{rx0+rw}" y2="{y:.1f}"/>')
+        svg.append(f'<text class="tick" x="{rx0-8}" y="{y+4:.1f}" text-anchor="end">{val:.0f}</text>')
+    svg.append(f'<line class="axis" x1="{rx0}" y1="{ry0}" x2="{rx0}" y2="{ry0+rh}"/>')
+    svg.append(f'<line class="axis" x1="{rx0}" y1="{ry0+rh}" x2="{rx0+rw}" y2="{ry0+rh}"/>')
+    svg.append(f'<text class="label" x="{rx0-48}" y="{ry0+rh/2:.1f}" transform="rotate(-90,{rx0-48},{ry0+rh/2:.1f})" text-anchor="middle">Proof Size (KB)</text>')
+
+    for idx, (k, lbl, color) in enumerate(paradigms):
+        kb = float(m1024[k]["proof_kb"])
+        ver = float(m1024[k]["verify_ms"])
+        bh = (kb / max_kb) * rh
+        bx = rx0 + gap * (idx + 1) + bw * idx
+        by = ry0 + rh - bh
+        svg.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw}" height="{bh:.1f}" fill="{color}" rx="3"/>')
+        svg.append(f'<text class="val" x="{bx+bw/2:.1f}" y="{by-5:.1f}" text-anchor="middle">{kb:.0f} KB</text>')
+        if bh > 24:
+            svg.append(f'<text class="val" x="{bx+bw/2:.1f}" y="{by+16:.1f}" text-anchor="middle" style="fill:#fff;font-size:9px;">ver {ver:.1f}ms</text>')
+        lines = lbl.split("\n")
+        svg.append(f'<text class="tick" x="{bx+bw/2:.1f}" y="{ry0+rh+16}" text-anchor="middle" style="font-size:10px;">{lines[0]}</text>')
+        svg.append(f'<text class="tick" x="{bx+bw/2:.1f}" y="{ry0+rh+29}" text-anchor="middle" style="font-size:9px;fill:#6b7280;">{lines[1]}</text>')
+
+    # Footer note citing 256^2 50% edit as well
+    hf_256_kb = float(m256["A4_HierFoldPQ"]["proof_kb"])
+    st_256_kb = float(m256["STARK_PQ128_G4"]["proof_kb"])
+    svg.append(f'<text class="subtitle" x="460" y="388" text-anchor="middle">256x256 (50% Edit): HierFold-PQ = {hf_256_kb:.1f} KB (O(1)) vs. Winterfell PQ-128 STARK = {st_256_kb:.1f} KB ({st_256_kb/hf_256_kb:.1f}x smaller)</text>')
+
+    svg.append("</svg>")
+    with open(os.path.join(OUT_DIR, "fig_p2_6_mainstream_comparison.svg"), "w", encoding="utf-8") as f:
+        f.write("\n".join(svg))
+
+
 if __name__ == "__main__":
     plot_fig1_hierfold_ablation()
     plot_fig2_area_scaling()
     plot_fig3_halo_radius()
     plot_fig4_shape_4group()
     plot_fig5_1024_hd_ablation()
-    print(f"Generated 5 Phase 2 vector SVG figures in {OUT_DIR}/")
+    plot_fig6_mainstream_comparison()
+    print(f"Generated 6 Phase 2 vector SVG figures in {OUT_DIR}/")
