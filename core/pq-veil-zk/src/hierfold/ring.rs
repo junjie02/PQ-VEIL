@@ -8,8 +8,13 @@ use sha2::{Digest as Sha2Digest, Sha256};
 pub const GOLDILOCKS_Q: u64 = 0xFFFF_FFFF_0000_0001;
 /// Polynomial ring degree `N = 256` (`X^256 + 1`).
 pub const RING_N: usize = 256;
-/// Module rank `kappa = 5` => effective SIS dimension `n_eff = 5 * 256 = 1280` (>= 128-bit PQ Module-SIS).
-pub const MODULE_KAPPA: usize = 5;
+/// Module rank `kappa = 8` => effective SIS dimension `n_eff = 8 * 256 = 2048`.
+/// Under BKZ-380+ (`delta_0 = 1.0040`), 128-bit PQ Module-SIS allows extraction norm up to `2^54.9`,
+/// comfortably accommodating constant-round sqrt(m) matrix folding extraction slack (< 2^52).
+pub const MODULE_KAPPA: usize = 8;
+/// Unified 128-bit post-quantum sparse ternary challenge weight:
+/// `|S_24| = C(256, 24) * 2^24 ≈ 2^135.4 > 2^128` (strictly >= 128-bit single-round soundness).
+pub const TAU_128: usize = 24;
 /// Primitive 512-th root of unity `psi` in Goldilocks field (`psi^256 = -1 mod q`, `psi^512 = 1 mod q`).
 /// Derived from generator `g = 7`: `psi = 7^((q - 1) / 512) mod q`.
 pub const PSI_512: u64 = 0x9F2E_3499_F067_2D19; // verified in unit test!

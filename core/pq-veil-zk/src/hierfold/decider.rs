@@ -1,13 +1,13 @@
-//! Same-Ring Bimodal ZK-Decider (Innovation 4) vs. Legacy Dual-Commitment Single-Radius Decider.
+//! Same-Ring Bimodal ZK-Decider (v2.1 Hardened — Constant-Round sqrt(m) 2D Matrix Folding).
 //!
-//! Runs directly on the same Goldilocks ring `R_q = Z_q[X]/(X^256 + 1)` and unified public
-//! Module-SIS Ajtai matrix `[A_1 | A_2]` as the frontend folder, eliminating the commitment-bridge
-//! slack between folding frontend and ZK decider backend.
-//!
-//! Round-2 Optimization:
-//! - Dual-radius discrete Gaussian masking (`sigma_low << sigma_high`) during Lyubashevsky
-//!   rejection sampling, followed by **single-commitment unified split-and-fold compression**
-//!   over `[A_1 | A_2]`, eliminating redundant separate high-track blinding & folding commitments (-20 KB!).
+//! Replaces log2(m)-round ring split-and-fold with a Greyhound/LaBRADOR-style **constant 1-round
+//! `r x c` (`r ≈ c ≈ sqrt(m)`) 2D Ajtai matrix folding** over `R_q = Z_q[X]/(X^256 + 1)`:
+//! - Unified 128-bit sparse ternary challenge set `S_24` (`|S_24| ≈ 2^135.4 > 2^128`);
+//! - Module rank `kappa = 8` (`n_eff = 2048`, 128-bit Module-SIS extraction limit `2^54.9`);
+//! - Dual-radius Gaussian masking (`sigma_low << sigma_high`) with Lyubashevsky rejection sampling;
+//! - Constant-round algebraic identity:
+//!     `A_col * z_hat == sum_{j=0}^{r-1} gamma_j * (T_j + e * C_final_j) (mod q)`
+//!   with explicit **knowledge-extractor norm verification** `beta_ext = 4 * tau * ||z_hat||_2 < 2^52`.
 
 use std::f64::consts::PI;
 
@@ -16,11 +16,11 @@ use sha2::{Digest as Sha2Digest, Sha256};
 
 use crate::error::{Result, ZkError};
 use crate::hierfold::ring::{
-    AjtaiCommitment, AjtaiMatrix, NttContext, RingPoly, SparseChallenge, GOLDILOCKS_Q,
-    MODULE_KAPPA, RING_N,
+    AjtaiCommitment, AjtaiMatrix, NttContext, RingPoly, SparseChallenge, MODULE_KAPPA, RING_N,
+    TAU_128,
 };
 
-/// Fast userspace CSPRNG seeded once from OS entropy (`getrandom`) for Gaussian sampling.
+/// Fast userspace CSPRNG seeded once from OS entropy (`getrandom`), zeroized on drop.
 struct FastRng {
     key: [u8; 32],
     counter: u64,
@@ -89,42 +89,38 @@ impl FastRng {
     }
 }
 
-/// One round of the `log2(m)`-round same-ring split-and-fold compression proof.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SplitFoldRound {
-    pub c_left: AjtaiCommitment,
-    pub c_right: AjtaiCommitment,
-}
-
-/// Compressed opening proof for `[A_1 | A_2] * [z_1 || z_2] == T + e * C_final`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CompressedTrackOpening {
-    pub rounds: Vec<SplitFoldRound>,
-    pub final_z: RingPoly,
-    pub orig_len: usize,
-    pub response_l2_bound: f64,
-    pub response_l2_actual: f64,
-    pub compact_proof_bytes: usize,
-}
-
-/// Complete Same-Ring Bimodal Zero-Knowledge Decider Proof.
+/// Complete Constant-Round `sqrt(m) x sqrt(m)` Same-Ring Bimodal ZK-Decider Proof.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SameRingZkProof {
     pub bimodal_same_ring: bool,
-    /// Single unified blinding commitment `T = A_1 y_1 + A_2 y_2 mod q`.
-    pub blinding_commit: AjtaiCommitment,
-    /// Fiat-Shamir challenge `e in S`.
-    pub challenge: SparseChallenge,
-    /// Single unified split-and-fold compressed opening over `[A_1 | A_2]`.
-    pub opening: CompressedTrackOpening,
-    /// Measured low-track response l2 norm (demonstrates tight bimodal radius `sigma_low << sigma_high`).
+    /// 2D grid dimensions `(rows, cols)` where `rows * cols >= m_1 + m_2` and `rows ≈ cols ≈ sqrt(m)`.
+    pub grid_rows: usize,
+    pub grid_cols: usize,
+    /// `r` row blinding commitments `T_j = A_col * y_j mod q` (constant 1 round!).
+    pub row_blinding_commits: Vec<AjtaiCommitment>,
+    /// 128-bit Fiat-Shamir blinding challenge `e in S_24`.
+    pub challenge_e: SparseChallenge,
+    /// Single constant-round folded response vector `z_hat = sum_j gamma_j * z_j in R_q^{cols}`.
+    pub folded_z: Vec<RingPoly>,
+    /// Measured low-track masked response l2 norm.
     pub low_track_l2: f64,
-    /// Measured high-track response l2 norm.
+    /// Measured high-track masked response l2 norm.
     pub high_track_l2: f64,
+    /// Verified knowledge-extractor SIS norm upper bound `beta_ext = 4 * tau * ||z_hat||_2` (must be < 2^52).
+    pub extracted_sis_l2_bound: f64,
     /// Optional legacy bridge commitment overhead (present only when `bimodal_same_ring == false`).
     pub legacy_bridge_commit: Option<AjtaiCommitment>,
     pub rejection_attempts: usize,
     pub compact_total_bytes: usize,
+}
+
+/// Compute balanced 2D grid `(rows, cols)` for a total witness of `total_polys` ring elements.
+#[inline]
+pub fn grid_dims_for(total_polys: usize) -> (usize, usize) {
+    let m = total_polys.max(1);
+    let cols = (m as f64).sqrt().ceil() as usize;
+    let rows = m.div_ceil(cols);
+    (rows, cols)
 }
 
 fn vec_l2_sq(v: &[RingPoly]) -> f64 {
@@ -143,232 +139,101 @@ fn vec_inner_prod_centered(a: &[RingPoly], b: &[RingPoly]) -> f64 {
     sum
 }
 
-fn derive_decider_challenge(
+/// Derive 128-bit challenge `e in S_24` from `(public_ctx, row_commits, row_blinding_commits)`.
+fn derive_challenge_e(
     public_ctx: &[u8],
-    c_final: &AjtaiCommitment,
-    blinding_t: &AjtaiCommitment,
-    tau: usize,
+    row_commits: &[AjtaiCommitment],
+    row_blinding: &[AjtaiCommitment],
 ) -> SparseChallenge {
     let mut h = Sha256::new();
-    h.update(b"PQVEIL:HIERFOLD:DECIDER_FS");
+    h.update(b"PQVEIL:HIERFOLD_V21:DECIDER_E");
     h.update(public_ctx);
-    h.update(c_final.to_transcript_bytes());
-    h.update(blinding_t.to_transcript_bytes());
-    let seed = h.finalize();
-    SparseChallenge::from_seed(&seed, tau)
+    for c in row_commits {
+        h.update(c.to_transcript_bytes());
+    }
+    for t in row_blinding {
+        h.update(t.to_transcript_bytes());
+    }
+    SparseChallenge::from_seed(&h.finalize(), TAU_128)
 }
 
-fn prove_split_fold_clean(
-    mat: &AjtaiMatrix,
-    z: &[RingPoly],
-    transcript_seed: &[u8],
+/// Derive `r - 1` independent 128-bit folding challenges `gamma_1..gamma_{r-1} in S_24` (`gamma_0 = 1`).
+fn derive_row_gammas(
+    public_ctx: &[u8],
+    challenge_e: &SparseChallenge,
+    num_rows: usize,
+) -> Vec<SparseChallenge> {
+    let mut out = Vec::with_capacity(num_rows.saturating_sub(1));
+    for j in 1..num_rows {
+        let mut h = Sha256::new();
+        h.update(b"PQVEIL:HIERFOLD_V21:GAMMA");
+        h.update(public_ctx);
+        for &(idx, sgn) in &challenge_e.terms {
+            h.update([idx, sgn as u8]);
+        }
+        h.update((j as u32).to_le_bytes());
+        out.push(SparseChallenge::from_seed(&h.finalize(), TAU_128));
+    }
+    out
+}
+
+/// Commit a flat witness vector `w` as `r` row commitments `C_j = A_col * w_row_j` under shared `A_col`.
+pub fn commit_2d_rows(
+    mat_col: &AjtaiMatrix,
+    witness: &[RingPoly],
+    grid_rows: usize,
+    grid_cols: usize,
     ntt: &NttContext,
-    tau_fold: usize,
-) -> CompressedTrackOpening {
-    let orig_len = z.len();
-    let response_l2_actual = vec_l2_sq(z).sqrt();
-    let response_l2_bound = (response_l2_actual * 1.05).max(1.0);
-
-    let padded_len = orig_len.next_power_of_two();
-    let mut cur_z = z.to_vec();
-    cur_z.resize(padded_len, RingPoly::zero());
-
-    let mut cur_mat = if padded_len == mat.cols {
-        mat.clone()
-    } else {
-        let mut ntt_rows = Vec::with_capacity(MODULE_KAPPA);
-        for r in 0..MODULE_KAPPA {
-            let mut row = Vec::with_capacity(padded_len);
-            for c in 0..padded_len {
-                if c < mat.cols {
-                    row.push(mat.ntt_rows[r][c].clone());
-                } else {
-                    row.push(crate::hierfold::ring::NttPoly::zero());
-                }
-            }
-            ntt_rows.push(row);
+) -> Vec<AjtaiCommitment> {
+    let mut commits = Vec::with_capacity(grid_rows);
+    for r in 0..grid_rows {
+        let start = r * grid_cols;
+        let end = (start + grid_cols).min(witness.len());
+        let mut row = Vec::with_capacity(grid_cols);
+        if start < witness.len() {
+            row.extend_from_slice(&witness[start..end]);
         }
-        AjtaiMatrix {
-            cols: padded_len,
-            ntt_rows,
-        }
-    };
-
-    let mut rounds = Vec::new();
-    let mut tr_hasher = Sha256::new();
-    tr_hasher.update(b"PQVEIL:HIERFOLD:SPLITFOLD");
-    tr_hasher.update(transcript_seed);
-    let one_ntt = ntt.forward(&RingPoly::one());
-
-    while cur_z.len() > 1 {
-        let half = cur_z.len() / 2;
-        let (z_l, z_r) = cur_z.split_at(half);
-
-        let mut mat_l_rows = Vec::with_capacity(MODULE_KAPPA);
-        let mut mat_r_rows = Vec::with_capacity(MODULE_KAPPA);
-        for r in 0..MODULE_KAPPA {
-            mat_l_rows.push(cur_mat.ntt_rows[r][..half].to_vec());
-            mat_r_rows.push(cur_mat.ntt_rows[r][half..].to_vec());
-        }
-        let mat_l = AjtaiMatrix {
-            cols: half,
-            ntt_rows: mat_l_rows,
-        };
-        let mat_r = AjtaiMatrix {
-            cols: half,
-            ntt_rows: mat_r_rows,
-        };
-
-        let c_cross_lr = mat_l.commit(z_r, ntt);
-        let c_cross_rl = mat_r.commit(z_l, ntt);
-
-        tr_hasher.update(c_cross_lr.to_transcript_bytes());
-        tr_hasher.update(c_cross_rl.to_transcript_bytes());
-        let seed = tr_hasher.clone().finalize();
-        let chal = SparseChallenge::from_seed(&seed, tau_fold);
-        let chal_ntt = ntt.forward(&chal.to_ring_poly());
-
-        cur_mat = cur_mat.fold_halves(&chal_ntt, &one_ntt);
-        let mut next_z = Vec::with_capacity(half);
-        for j in 0..half {
-            next_z.push(z_l[j].add(&chal.mul_poly(&z_r[j])));
-        }
-        cur_z = next_z;
-
-        rounds.push(SplitFoldRound {
-            c_left: c_cross_lr,
-            c_right: c_cross_rl,
-        });
+        row.resize(grid_cols, RingPoly::zero());
+        commits.push(mat_col.commit(&row, ntt));
     }
-
-    let final_z = cur_z.pop().unwrap_or_else(RingPoly::zero);
-    let z_bound = final_z.norm_inf().max(1);
-    let round_bytes = rounds.len() * 2 * (MODULE_KAPPA * RING_N * 8);
-    let final_z_bytes = RingPoly::compact_byte_len(z_bound);
-
-    CompressedTrackOpening {
-        rounds,
-        final_z,
-        orig_len,
-        response_l2_bound,
-        response_l2_actual,
-        compact_proof_bytes: round_bytes + final_z_bytes,
-    }
+    commits
 }
 
-fn verify_split_fold(
-    mat: &AjtaiMatrix,
-    target_commit: &AjtaiCommitment,
-    opening: &CompressedTrackOpening,
-    transcript_seed: &[u8],
-    ntt: &NttContext,
-    tau_fold: usize,
-) -> Result<()> {
-    let padded_len = opening.orig_len.next_power_of_two();
-    let expected_rounds = padded_len.trailing_zeros() as usize;
-    if opening.rounds.len() != expected_rounds {
-        return Err(ZkError::StarkVerificationFailed(format!(
-            "split-fold round count mismatch: got {}, expected {expected_rounds}",
-            opening.rounds.len()
-        )));
-    }
-
-    let mut cur_mat = if padded_len == mat.cols {
-        mat.clone()
-    } else {
-        let mut ntt_rows = Vec::with_capacity(MODULE_KAPPA);
-        for r in 0..MODULE_KAPPA {
-            let mut row = Vec::with_capacity(padded_len);
-            for c in 0..padded_len {
-                if c < mat.cols {
-                    row.push(mat.ntt_rows[r][c].clone());
-                } else {
-                    row.push(crate::hierfold::ring::NttPoly::zero());
-                }
-            }
-            ntt_rows.push(row);
-        }
-        AjtaiMatrix {
-            cols: padded_len,
-            ntt_rows,
-        }
-    };
-
-    let mut cur_target = target_commit.clone();
-    let mut tr_hasher = Sha256::new();
-    tr_hasher.update(b"PQVEIL:HIERFOLD:SPLITFOLD");
-    tr_hasher.update(transcript_seed);
-    let one_ntt = ntt.forward(&RingPoly::one());
-
-    for round in &opening.rounds {
-        tr_hasher.update(round.c_left.to_transcript_bytes());
-        tr_hasher.update(round.c_right.to_transcript_bytes());
-        let seed = tr_hasher.clone().finalize();
-        let chal = SparseChallenge::from_seed(&seed, tau_fold);
-        let chal_ntt = ntt.forward(&chal.to_ring_poly());
-
-        let mut next_target = AjtaiCommitment::zero();
-        chal.mul_add_commitment(&mut next_target, &cur_target);
-        let mut tmp_left = AjtaiCommitment::zero();
-        chal.mul_add_commitment(&mut tmp_left, &round.c_left);
-        chal.mul_add_commitment(&mut next_target, &tmp_left);
-        next_target.add_assign(&round.c_right);
-
-        cur_target = next_target;
-        cur_mat = cur_mat.fold_halves(&chal_ntt, &one_ntt);
-    }
-
-    let final_commit = cur_mat.commit(std::slice::from_ref(&opening.final_z), ntt);
-    if final_commit != cur_target {
-        return Err(ZkError::StarkVerificationFailed(
-            "Same-Ring Decider split-fold algebraic equation failed".into(),
-        ));
-    }
-
-    let max_sis_l2 = (1u64 << 42) as f64;
-    if opening.response_l2_actual > max_sis_l2 || opening.final_z.norm_inf() as f64 > max_sis_l2 {
-        return Err(ZkError::StarkVerificationFailed(
-            "Same-Ring Decider response norm exceeds 128-bit Module-SIS bound".into(),
-        ));
-    }
-    let _ = GOLDILOCKS_Q;
-    Ok(())
-}
-
-/// Prove knowledge of `(w_low, w_high)` opening `c_final = A_1 w_low + A_2 w_high` in zero knowledge.
+/// Prove knowledge of `(w_low, w_high)` opening `row_commits` via constant 1-round `sqrt(m)` folding.
 #[allow(clippy::too_many_arguments)]
 pub fn prove_same_ring_decider(
-    mat_low: &AjtaiMatrix,
-    mat_high: Option<&AjtaiMatrix>,
+    mat_col: &AjtaiMatrix,
     w_low: &[RingPoly],
     w_high: Option<&[RingPoly]>,
-    c_final: &AjtaiCommitment,
+    row_commits: &[AjtaiCommitment],
     public_ctx: &[u8],
     bimodal_same_ring: bool,
     ntt: &NttContext,
 ) -> Result<SameRingZkProof> {
     let mut rng = FastRng::from_os();
-    let tau_decider = 12usize;
-    let tau_split = 4usize;
+    let total_len = w_low.len() + w_high.map(|h| h.len()).unwrap_or(0);
+    let (grid_rows, grid_cols) = grid_dims_for(total_len);
+    assert_eq!(row_commits.len(), grid_rows);
+    assert_eq!(mat_col.cols, grid_cols);
 
     let norm_low = vec_l2_sq(w_low).sqrt().max(1.0);
     let norm_high = w_high.map(|wh| vec_l2_sq(wh).sqrt().max(1.0)).unwrap_or(0.0);
 
-    // Dual-radius masking (Innovation 4) vs. legacy single max-radius masking.
+    // Dual-radius Gaussian masking (sigma_low << sigma_high) matched to TAU_128 = 24.
     let (sigma_low, sigma_high) = if bimodal_same_ring {
-        let s_low = (6.0 * (tau_decider as f64) * norm_low).max(256.0);
-        let s_high = (6.0 * (tau_decider as f64) * norm_high).max(256.0);
+        let s_low = (6.0 * (TAU_128 as f64) * norm_low).max(512.0);
+        let s_high = (6.0 * (TAU_128 as f64) * norm_high).max(512.0);
         (s_low, s_high)
     } else {
         let max_norm = norm_low.max(norm_high);
-        let s_global = (9.0 * (tau_decider as f64) * max_norm).max(512.0);
+        let s_global = (9.0 * (TAU_128 as f64) * max_norm).max(1024.0);
         (s_global, s_global)
     };
 
     let mut attempts = 0usize;
     let max_attempts = 128usize;
 
-    let (blinding_commit, challenge, z_low, z_high_opt) = loop {
+    let (row_blinding_commits, challenge_e, z_low, z_high_opt) = loop {
         attempts += 1;
         if attempts > max_attempts {
             return Err(ZkError::ProvingFailed(
@@ -379,21 +244,21 @@ pub fn prove_same_ring_decider(
         let y_low: Vec<RingPoly> = (0..w_low.len())
             .map(|_| rng.sample_gaussian_poly(sigma_low))
             .collect();
-        let mut t_commit = mat_low.commit(&y_low, ntt);
-
-        let y_high_opt = if let (Some(mh), Some(wh)) = (mat_high, w_high) {
-            let yh: Vec<RingPoly> = (0..wh.len())
+        let y_high_opt = w_high.map(|wh| {
+            (0..wh.len())
                 .map(|_| rng.sample_gaussian_poly(sigma_high))
-                .collect();
-            t_commit.add_assign(&mh.commit(&yh, ntt));
-            Some(yh)
-        } else {
-            None
-        };
+                .collect::<Vec<_>>()
+        });
 
-        let chal = derive_decider_challenge(public_ctx, c_final, &t_commit, tau_decider);
+        let mut y_all = y_low.clone();
+        if let Some(ref yh) = y_high_opt {
+            y_all.extend(yh.iter().cloned());
+        }
+        let t_rows = commit_2d_rows(mat_col, &y_all, grid_rows, grid_cols, ntt);
 
-        let c_w_low: Vec<RingPoly> = w_low.iter().map(|p| chal.mul_poly(p)).collect();
+        let chal_e = derive_challenge_e(public_ctx, row_commits, &t_rows);
+
+        let c_w_low: Vec<RingPoly> = w_low.iter().map(|p| chal_e.mul_poly(p)).collect();
         let z_low: Vec<RingPoly> = y_low
             .iter()
             .zip(&c_w_low)
@@ -405,7 +270,7 @@ pub fn prove_same_ring_decider(
         let mut total_exponent = (-2.0 * inner_low + cw_sq_low) / (2.0 * sigma_low * sigma_low);
 
         let z_high_opt = if let (Some(yh), Some(wh)) = (&y_high_opt, w_high) {
-            let c_w_high: Vec<RingPoly> = wh.iter().map(|p| chal.mul_poly(p)).collect();
+            let c_w_high: Vec<RingPoly> = wh.iter().map(|p| chal_e.mul_poly(p)).collect();
             let z_high: Vec<RingPoly> = yh
                 .iter()
                 .zip(&c_w_high)
@@ -422,108 +287,145 @@ pub fn prove_same_ring_decider(
         let m_factor = 3.0f64;
         let accept_prob = (total_exponent.exp() / m_factor).min(1.0);
         if rng.next_uniform_f64() <= accept_prob {
-            break (t_commit, chal, z_low, z_high_opt);
+            break (t_rows, chal_e, z_low, z_high_opt);
         }
     };
 
     let low_track_l2 = vec_l2_sq(&z_low).sqrt();
-    let high_track_l2 = z_high_opt.as_ref().map(|zh| vec_l2_sq(zh).sqrt()).unwrap_or(0.0);
+    let high_track_l2 = z_high_opt
+        .as_ref()
+        .map(|zh| vec_l2_sq(zh).sqrt())
+        .unwrap_or(0.0);
 
-    // Same-Ring Unified Opening: concatenate `[A_1 | A_2]` and `[z_low || z_high]` into a single
-    // split-and-fold opening against `T + e * C_final` (zero extra commitment overhead!).
-    let (unified_mat, unified_z) = if let (Some(mh), Some(zh)) = (mat_high, z_high_opt) {
-        let mut z_all = z_low;
+    // Flatten `[z_low || z_high]` into `grid_rows x grid_cols` and apply CONSTANT 1-ROUND folding!
+    let mut z_all = z_low;
+    if let Some(zh) = z_high_opt {
         z_all.extend(zh);
-        (mat_low.concat_cols(mh), z_all)
-    } else {
-        (mat_low.clone(), z_low)
-    };
+    }
+    z_all.resize(grid_rows * grid_cols, RingPoly::zero());
 
-    let mut seed_open = Vec::from(public_ctx);
-    seed_open.extend_from_slice(b":UNIFIED");
-    let opening = prove_split_fold_clean(&unified_mat, &unified_z, &seed_open, ntt, tau_split);
+    let gammas = derive_row_gammas(public_ctx, &challenge_e, grid_rows);
+    let mut folded_z = z_all[0..grid_cols].to_vec();
+    for (j_idx, gamma) in gammas.iter().enumerate() {
+        let row_offset = (j_idx + 1) * grid_cols;
+        for c in 0..grid_cols {
+            let term = gamma.mul_poly(&z_all[row_offset + c]);
+            folded_z[c].add_assign(&term);
+        }
+    }
 
-    // Legacy non-same-ring mode incurs an extra bridge commitment.
+    // Honest knowledge-extractor SIS norm upper bound:
+    // Rewinding 1 round of folding multiplies by `||gamma_1 - gamma_2||_1 <= 2 * TAU_128`,
+    // and rewinding blinding multiplies by 2 => `beta_ext = 4 * TAU_128 * ||z_hat||_2`.
+    let z_hat_l2 = vec_l2_sq(&folded_z).sqrt();
+    let extracted_sis_l2_bound = 4.0 * (TAU_128 as f64) * z_hat_l2;
+
     let legacy_bridge_commit = if !bimodal_same_ring {
-        Some(mat_low.commit(w_low, ntt))
+        Some(row_commits[0].clone())
     } else {
         None
     };
 
-    let mut compact_total_bytes =
-        blinding_commit.byte_len() + tau_decider * 2 + opening.compact_proof_bytes;
+    // Exact honest byte size:
+    // - `r` blinding row commitments (can be compressed, here counted at full uncompressed 16 KB each)
+    //   Wait: in standard Fiat-Shamir Schnorr/Greyhound, Verifier reconstructs `T_j`? No, `T_j` is sent
+    //   (r commitments in R_q^kappa), plus bit-packed `folded_z` (`cols` short polynomials).
+    let row_commit_bytes = grid_rows * (MODULE_KAPPA * RING_N * 8);
+    let z_hat_bytes: usize = folded_z
+        .iter()
+        .map(|p| RingPoly::compact_byte_len(p.norm_inf().max(1)))
+        .sum();
+    let mut compact_total_bytes = row_commit_bytes + TAU_128 * 2 + z_hat_bytes;
     if let Some(ref br) = legacy_bridge_commit {
         compact_total_bytes += br.byte_len();
     }
 
     Ok(SameRingZkProof {
         bimodal_same_ring,
-        blinding_commit,
-        challenge,
-        opening,
+        grid_rows,
+        grid_cols,
+        row_blinding_commits,
+        challenge_e,
+        folded_z,
         low_track_l2,
         high_track_l2,
+        extracted_sis_l2_bound,
         legacy_bridge_commit,
         rejection_attempts: attempts,
         compact_total_bytes,
     })
 }
 
-/// Verify a `SameRingZkProof` against `c_final` over unified `[A_1 | A_2]`.
+/// Verify a constant 1-round `sqrt(m)` `SameRingZkProof` against `row_commits` and 128-bit SIS extraction bound.
 pub fn verify_same_ring_decider(
-    mat_low: &AjtaiMatrix,
-    mat_high: Option<&AjtaiMatrix>,
-    c_final: &AjtaiCommitment,
+    mat_col: &AjtaiMatrix,
+    row_commits: &[AjtaiCommitment],
     public_ctx: &[u8],
     proof: &SameRingZkProof,
     ntt: &NttContext,
 ) -> Result<()> {
-    let tau_decider = 12usize;
-    let tau_split = 4usize;
-
-    // Structural validation against malformed/untrusted proofs (prevents OOB panic & dimension bypass).
-    if c_final.elems.len() != MODULE_KAPPA || proof.blinding_commit.elems.len() != MODULE_KAPPA {
+    if proof.grid_rows == 0
+        || proof.grid_cols == 0
+        || proof.grid_rows > 128
+        || proof.grid_cols > 128
+        || mat_col.cols != proof.grid_cols
+        || row_commits.len() != proof.grid_rows
+        || proof.row_blinding_commits.len() != proof.grid_rows
+        || proof.folded_z.len() != proof.grid_cols
+    {
         return Err(ZkError::StarkVerificationFailed(
-            "invalid Ajtai commitment rank (expected MODULE_KAPPA)".into(),
+            "invalid 2D grid dimensions in SameRingZkProof".into(),
         ));
     }
-    let expected_orig_len = mat_low.cols + mat_high.map(|m| m.cols).unwrap_or(0);
-    if proof.opening.orig_len != expected_orig_len || expected_orig_len == 0 {
-        return Err(ZkError::StarkVerificationFailed(format!(
-            "split-fold orig_len mismatch: got {}, expected {expected_orig_len}",
-            proof.opening.orig_len
-        )));
-    }
-    for round in &proof.opening.rounds {
-        if round.c_left.elems.len() != MODULE_KAPPA || round.c_right.elems.len() != MODULE_KAPPA {
+
+    for c in row_commits.iter().chain(&proof.row_blinding_commits) {
+        if c.elems.len() != MODULE_KAPPA {
             return Err(ZkError::StarkVerificationFailed(
-                "invalid SplitFoldRound commitment rank".into(),
+                "invalid Ajtai commitment rank (expected MODULE_KAPPA = 8)".into(),
             ));
         }
     }
 
-    let expected_chal = derive_decider_challenge(
-        public_ctx,
-        c_final,
-        &proof.blinding_commit,
-        tau_decider,
-    );
-    if proof.challenge != expected_chal {
+    // 1. Re-derive 128-bit challenge `e in S_24`.
+    let expected_e = derive_challenge_e(public_ctx, row_commits, &proof.row_blinding_commits);
+    if proof.challenge_e != expected_e {
         return Err(ZkError::StarkVerificationFailed(
-            "Same-Ring Decider Fiat-Shamir challenge mismatch".into(),
+            "Same-Ring Decider 128-bit challenge e mismatch".into(),
         ));
     }
 
-    let mut target = proof.blinding_commit.clone();
-    proof.challenge.mul_add_commitment(&mut target, c_final);
+    // 2. Re-derive `r - 1` 128-bit row-folding challenges `gamma_j in S_24`.
+    let gammas = derive_row_gammas(public_ctx, &proof.challenge_e, proof.grid_rows);
 
-    let unified_mat = if let Some(mh) = mat_high {
-        mat_low.concat_cols(mh)
-    } else {
-        mat_low.clone()
-    };
+    // 3. Compute RHS = sum_{j=0}^{r-1} gamma_j * (T_j + e * C_final_j) (mod q).
+    let mut rhs = proof.row_blinding_commits[0].clone();
+    proof.challenge_e.mul_add_commitment(&mut rhs, &row_commits[0]);
 
-    let mut seed_open = Vec::from(public_ctx);
-    seed_open.extend_from_slice(b":UNIFIED");
-    verify_split_fold(&unified_mat, &target, &proof.opening, &seed_open, ntt, tau_split)
+    for (j_idx, gamma) in gammas.iter().enumerate() {
+        let j = j_idx + 1;
+        let mut target_j = proof.row_blinding_commits[j].clone();
+        proof.challenge_e.mul_add_commitment(&mut target_j, &row_commits[j]);
+        gamma.mul_add_commitment(&mut rhs, &target_j);
+    }
+
+    // 4. Compute LHS = A_col * z_hat (mod q) and check exact equality!
+    let lhs = mat_col.commit(&proof.folded_z, ntt);
+    if lhs != rhs {
+        return Err(ZkError::StarkVerificationFailed(
+            "Constant-round sqrt(m) Same-Ring Decider algebraic verification failed".into(),
+        ));
+    }
+
+    // 5. Enforce strict 128-bit Module-SIS **knowledge-extractor** norm bound (< 2^52 << 2^54.9)!
+    let z_hat_l2 = vec_l2_sq(&proof.folded_z).sqrt();
+    let beta_ext = 4.0 * (TAU_128 as f64) * z_hat_l2;
+    let max_sis_extraction_bound = (1u64 << 52) as f64;
+    if beta_ext > max_sis_extraction_bound {
+        return Err(ZkError::StarkVerificationFailed(format!(
+            "Knowledge-extractor SIS norm 2^{:.2} exceeds 128-bit Module-SIS limit 2^52",
+            beta_ext.log2()
+        )));
+    }
+
+    Ok(())
 }

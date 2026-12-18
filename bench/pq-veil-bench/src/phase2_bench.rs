@@ -83,7 +83,7 @@ fn run_exp1_hierfold_ablation(out_dir: &Path) {
     let mut f = File::create(out_dir.join("exp_p2_1_hierfold_ablation.csv")).unwrap();
     writeln!(
         f,
-        "op,config,prove_ms,witness_ms,fold_ms,decider_ms,verify_ms,proof_kb,folding_steps,folding_depth,decomposed_polys,dim_low,dim_high,peak_norm_low,final_l2_low,rejection_attempts"
+        "op,config,prove_ms,witness_ms,fold_ms,sumcheck_ms,decider_ms,verify_ms,proof_kb,folding_steps,folding_depth,decomposed_polys,dim_low,dim_high,peak_norm_low,extracted_sis_l2_bits,rejection_attempts"
     )
     .unwrap();
 
@@ -107,28 +107,30 @@ fn run_exp1_hierfold_ablation(out_dir: &Path) {
             .unwrap();
             let proof_kb = (tel.proof_bytes as f64) / 1024.0;
             println!(
-                "  {:14} | {:22} | prove={:7.2}ms (fold={:6.2}, dec={:5.2}) | ver={:5.2}ms | size={:6.1}KB | steps={:3} depth={:3} decomp_polys={:5} dim=({},{})",
+                "  {:14} | {:22} | prove={:7.2}ms (fold={:6.2}, sc={:5.2}, dec={:5.2}) | ver={:5.2}ms | size={:6.1}KB | depth={:3} decomp={:5} dim=({},{}) ext=2^{:.1}",
                 op_label(op),
                 cfg.label(),
                 tel.total_prove_ms,
                 tel.frontend_fold_ms,
+                tel.sumcheck_prove_ms,
                 tel.decider_prove_ms,
                 verify_ms,
                 proof_kb,
-                tel.folding_steps,
                 tel.folding_depth,
                 tel.total_decomposed_polys,
                 tel.dim_low,
                 tel.dim_high,
+                tel.extracted_sis_l2_bits,
             );
             writeln!(
                 f,
-                "{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.2},{},{},{},{},{},{},{:.2},{}",
+                "{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.2},{},{},{},{},{},{},{:.2},{}",
                 op_label(op),
                 cfg.label(),
                 tel.total_prove_ms,
                 tel.witness_gen_ms,
                 tel.frontend_fold_ms,
+                tel.sumcheck_prove_ms,
                 tel.decider_prove_ms,
                 verify_ms,
                 proof_kb,
@@ -138,7 +140,7 @@ fn run_exp1_hierfold_ablation(out_dir: &Path) {
                 tel.dim_low,
                 tel.dim_high,
                 tel.peak_norm_inf_low,
-                tel.final_l2_low,
+                tel.extracted_sis_l2_bits,
                 tel.rejection_attempts,
             )
             .unwrap();

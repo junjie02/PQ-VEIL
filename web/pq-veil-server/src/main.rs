@@ -1037,9 +1037,11 @@ async fn api_verifier_verify(
             let mut tampered = false;
             for opt in test_zkps.iter_mut().rev() {
                 if let Some(p) = opt {
-                    p.c_final.elems[0].coeffs[0] ^= 1;
-                    tampered = true;
-                    break;
+                    if let Some(first_c) = p.row_commits.first_mut() {
+                        first_c.elems[0].coeffs[0] ^= 1;
+                        tampered = true;
+                        break;
+                    }
                 }
             }
             if !tampered {

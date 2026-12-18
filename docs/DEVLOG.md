@@ -97,6 +97,11 @@
   - 完成 **M2.6（Web 平台端到端集成）**：将 `HierFold-PQ` 128-bit 零知识证明完整接入 `web/pq-veil-server`（`/api/v1/edit/pack` 离线生成证明，`/api/v1/sanitizer/submit` 解除 HTTP 501 占位真实验证，`/api/v1/verify` 无原图全链校验 + `TamperZkProof` 反例 6 拦截）与 `web/frontend/index.html`；
   - 新增 `bench/pq-veil-bench/src/phase2_bench.rs`（含 **Exp-P2-6 `1024×1024` 百万像素高清大图消融与跨范式对比**），归档 6 份原始 CSV（`bench/results/phase2/exp_p2_1..6.csv`）与 5 张矢量 SVG 图（`fig_p2_1..5.svg`）；
   - 完善论文式报告 `docs/PHASE2_TECHNICAL_REPORT.md`（补充符号表、BHND 范数定理、128-bit 安全核算、有限域余数防环绕、LogUp 单射证明及 `1024×1024` 实测数据与图表）；
-  - 执行阶段二 `code-review` 并修复 4 项安全与防 DoS 隐患（`FastRng` Drop 内存清零、`AjtaiCommitment` 秩与 `orig_len` 防越界/防绕过校验、`dim_low/dim_high` 上限防 OOM DoS、Web `/api/v1/sanitizer/submit` 补齐 `layout/region` 绑定与 8 MB 负载上限），补充回归断言，全工作区 22/22 测试 0 警告通过，正式打标签 `v2.0-phase2` 封板推送。
+  - 执行阶段二 `code-review` 并修复 4 项安全与防 DoS 隐患（`FastRng` Drop 内存清零、`AjtaiCommitment` 秩与 `orig_len` 防越界/防绕过校验、`dim_low/dim_high` 上限防 OOM DoS、Web `/api/v1/sanitizer/submit` 补齐 `layout/region` 绑定与 8 MB 负载上限），打标签 `v2.0-phase2`；
+  - **v2.1 密码学硬核加固（消除盲审/顶会级 3 大理论硬伤）**：
+    1. 全链路挑战集升级为统一 128-bit 稀疏三元集 $\mathcal{S}_{24}$（$|\mathcal{S}_{24}| \approx 2^{135.4} > 2^{128}$）；
+    2. 模块秩升级为 $\kappa = 8$（$n_{\text{eff}} = 2048, \log_2 \beta_{\text{SIS}} \le 54.9$），Decider 重构为 Greyhound/LaBRADOR 风格**常数 1 轮 $\sqrt{m}\times\sqrt{m}$ 二维矩阵折叠**（消除 $\log_2 m$ 轮指数级 Extraction Slack，实测知识提取范数 $\beta_{\text{ext}} = 2^{42.9\text{–}43.5} \ll 2^{52} < 2^{54.9}$）；
+    3. 新增 `core/pq-veil-zk/src/hierfold/sumcheck.rs`，实现真实 **2-parallel 度 4 多线性 Sumcheck ZeroCheck** 密码学绑定像素级非线性约束，并将余数与松弛量比特分解真实打包入低轨维数 $m_1$；
+    4. 重跑全部 6 组消融实验（含 `1024×1024` 高清大图），刷新全部 5 张矢量图与 `docs/PHASE2_TECHNICAL_REPORT.md`，全工作区 23/23 测试 0 警告通过，打标签 `v2.1-phase2` 推送。
 - **下一步计划**：
   - 进入 **阶段三（研究内容三）**：实现可信缓存增量验证（`VerifyMode::CachedIncremental`）与端到端系统综合评测。

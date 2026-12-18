@@ -10,3 +10,4 @@
 pub mod decider;
 pub mod folding;
 pub mod ring;
+pub mod sumcheck;
