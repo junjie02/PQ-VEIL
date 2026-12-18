@@ -79,4 +79,24 @@
     - 将全套 5 组定量实验（含 B3 一维线性基线与 PQ-VEIL）全部统一至 `Module-SIS PQ-128` 严格单变量控制口径并重跑，刷新全部 4 张矢量图、`docs/PHASE1_TECHNICAL_REPORT.md` 与 `bench/results/PHASE1_BENCHMARK_REPORT.md`；
     - 全工作区 14 项单元与集成测试 0 警告通过，正式打标签 `v1.0-phase1` 封板归档。
 - **下一步计划**：
-  - 启动 **阶段二（研究内容二）— M2.1**：设计 `docs/SPEC_PHASE2.md`，选定 ZKP 证明后端，实现非折叠联合树关系基线（空间覆盖、只读邻域认证、确定性整数像素算子约束）。
+  - 推进 **阶段二（研究内容二）— M2.2**：初始化 `core/pq-veil-zk`，引入 `winterfell 0.13.1`（Goldilocks + `Rp64_256` + FRI），实现纯 Rust 子树复用 + DFS 联合树状态机参照验证器（覆盖 `Redact` / `BoxBlur` / `Mosaic` 与 7 类安全反例）。
+
+### 2026-12-15 (Phase 2 启动 — M2.1 ~ M2.4)
+- **关键决策 (`ADR-006`)**：第二阶段采用**全栈后量子优先路线**——使用 `winterfell 0.13.1` 透明哈希型 STARK（Goldilocks 64-bit 域 + Rescue-Prime `Rp64_256` + BLAKE3/FRI，零椭圆曲线假设、零可信设置），并一次性覆盖 `Redact` / `BoxBlur` / `Mosaic` 三个确定性整数算子，通过固定窗口分段链式 STARK（Chunked STARK）实现证明者峰值内存恒定 $O(L_{\text{chunk}})$。
+- **完成内容**：
+  - 完成 **M2.1**：编写并冻结 `docs/SPEC_PHASE2.md`（Goldilocks/`Rp64_256` 树哈希、后序 DFS 双栈状态机、三大整数算子 AIR 约束、Chunked STARK 边界衔接规则、7 类安全反例矩阵、4 组受控消融实验方案）。
+  - 完成 **M2.2**：新建 `core/pq-veil-zk`，实现 Rescue-Prime `Rp64_256` 4 叉内容树 `rp_hash.rs` 及无原图后序 DFS 联合树状态机参照验证器 `state_machine.rs`，覆盖 `Redact`/`BoxBlur`/`Mosaic` 与 CE-1..CE-6 反例。
+  - 完成 **M2.3 & M2.4**：基于 `winterfell 0.13.1` 实现真实透明后量子 STARK 电路 `stark/joint_tree_air.rs`（DFS 状态机 AIR）与 `stark/pixel_op_air.rs`（三大确定性整数算子 AIR），以及支持全部 4 组消融模式（G1/G2/G3/G4）的统一分段链式证明器 `stark/chunked_prover.rs`，通过 `StarkSecurityLevel::Pq128`（≥128-bit FRI 后量子安全）实测及 CE-7 跨段拼接攻击拦截。
+### 2026-12-18 (Phase 2 核心算法创新与实测消融 — HierFold-PQ & M2.5)
+- **关键决策 (`ADR-007`)**：针对通用“SuperNeo + Akita + Whiteout”组合的 4 大数学短板（异构范数错配、前后端双承诺转换损耗、只读邻域重复展开、串行 2-to-1 深度过深），提出并纯 Rust 实现面向图像四叉树局部编辑的端到端 128-bit 后量子格基折叠方案 **HierFold-PQ**（Goldilocks $R_q = \mathbb{Z}_q[X]/(X^{256}+1), \kappa=5, n_{\text{eff}}=1280, \delta_0 \approx 1.0037$），融合 4 项创新：(1) BHND 双轨异构延迟分解；(2) 四叉树同构 4-to-1 分层折叠；(3) LogUp 只读邻域同态单次注入；(4) 同环双轨独立盲化一体化零知识 Decider（含 Lyubashevsky 拒绝采样与 $\log m$ 轮对折压缩）。
+- **两轮实测与迭代优化**：
+  - Round 1 实测抓出 LogUp 逐像素费马求逆瓶颈（`Mosaic s=8` 215 ms）与高轨独立承诺 +20 KB 冗余；
+  - Round 2 引入 **Montgomery 批量求逆 + 去重重数缓存** 与 **同环单承诺双轨盲化融合**，实测 `BoxBlur` 折叠提速 **4.3×**、`Mosaic` 折叠提速 **11.3×**、全算子证明体积再降 **21 KB**（降至 `81.2–101.2 KB`，严格 $O(1)$，比 50% 编辑面积下的 Winterfell PQ-128 STARK 小 **6.8×**，验证快 **4.7×**）。
+- **完成内容**：
+  - 新增 `core/pq-veil-zk/src/hierfold/{mod.rs, ring.rs, folding.rs, decider.rs}`（256-pt Goldilocks NTT 12.0×、稀疏挑战直接卷积 89.8×、显式 3 大约束电路残差 `ThreeConstraintBinding` 与 `public_inputs_hash_hex`）；
+  - 完成 **M2.6（Web 平台端到端集成）**：将 `HierFold-PQ` 128-bit 零知识证明完整接入 `web/pq-veil-server`（`/api/v1/edit/pack` 离线生成证明，`/api/v1/sanitizer/submit` 解除 HTTP 501 占位真实验证，`/api/v1/verify` 无原图全链校验 + `TamperZkProof` 反例 6 拦截）与 `web/frontend/index.html`；
+  - 新增 `bench/pq-veil-bench/src/phase2_bench.rs`（含 **Exp-P2-6 `1024×1024` 百万像素高清大图消融与跨范式对比**），归档 6 份原始 CSV（`bench/results/phase2/exp_p2_1..6.csv`）与 5 张矢量 SVG 图（`fig_p2_1..5.svg`）；
+  - 完善论文式报告 `docs/PHASE2_TECHNICAL_REPORT.md`（补充符号表、BHND 范数定理、128-bit 安全核算、有限域余数防环绕、LogUp 单射证明及 `1024×1024` 实测数据与图表）；
+  - 执行阶段二 `code-review` 并修复 4 项安全与防 DoS 隐患（`FastRng` Drop 内存清零、`AjtaiCommitment` 秩与 `orig_len` 防越界/防绕过校验、`dim_low/dim_high` 上限防 OOM DoS、Web `/api/v1/sanitizer/submit` 补齐 `layout/region` 绑定与 8 MB 负载上限），补充回归断言，全工作区 22/22 测试 0 警告通过，正式打标签 `v2.0-phase2` 封板推送。
+- **下一步计划**：
+  - 进入 **阶段三（研究内容三）**：实现可信缓存增量验证（`VerifyMode::CachedIncremental`）与端到端系统综合评测。

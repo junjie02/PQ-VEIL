@@ -8,6 +8,7 @@ description = "Web platform server (Identity CA, Issuer Workbench, Sanitizer, Ve
 
 [dependencies]
 pq-veil-core = { path = "../../core/pq-veil-core" }
+pq-veil-zk = { path = "../../core/pq-veil-zk" }
 axum = "0.7"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

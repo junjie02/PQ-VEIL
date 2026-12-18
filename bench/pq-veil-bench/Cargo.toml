@@ -4,9 +4,18 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Reproducible Phase 1 benchmark and ablation suite for PQ-VEIL"
+description = "Reproducible Phase 1 & Phase 2 benchmark and ablation suite for PQ-VEIL"
+
+[[bin]]
+name = "pq-veil-bench"
+path = "src/main.rs"
+
+[[bin]]
+name = "phase2-bench"
+path = "src/phase2_bench.rs"
 
 [dependencies]
 pq-veil-core = { path = "../../core/pq-veil-core" }
+pq-veil-zk = { path = "../../core/pq-veil-zk" }
 p256 = { version = "0.13", features = ["arithmetic"] }
 rand_core = { version = "0.6", features = ["getrandom"] }

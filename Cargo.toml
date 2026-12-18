@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "core/pq-veil-core",
+    "core/pq-veil-zk",
     "web/pq-veil-server",
     "bench/pq-veil-bench",
 ]

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="400" viewBox="0 0 920 400">
+  <style>
+    .bg { fill: #ffffff; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #111827; }
+    .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12px; fill: #4b5563; }
+    .axis { stroke: #374151; stroke-width: 1.2; }
+    .grid { stroke: #e5e7eb; stroke-width: 1; stroke-dasharray: 3,3; }
+    .tick { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; fill: #374151; }
+    .label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #1f2937; }
+    .val { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #111827; }
+    .legend { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; fill: #1f2937; }
+  </style>
+  <rect class="bg" x="0" y="0" width="920" height="400"/>
+  <text class="title" x="460.0" y="26" text-anchor="middle">Fig. 5: 1024x1024 High-Resolution Image Ablation (1M Pixels, b=32, 1024 Leaves, 128-bit PQ)</text>
+
+<text class="subtitle" x="460" y="46" text-anchor="middle">Left: 6.3% Edit Prover Time A0..A4 Across 3 Operators (ms)  |  Right: BoxBlur(r=2) Proof Size &amp; Verify Latency vs. STARK</text>
+<line class="grid" x1="65" y1="315.0" x2="450" y2="315.0"/>
+<text class="tick" x="57" y="319.0" text-anchor="end">0</text>
+<line class="grid" x1="65" y1="256.2" x2="450" y2="256.2"/>
+<text class="tick" x="57" y="260.2" text-anchor="end">970</text>
+<line class="grid" x1="65" y1="197.5" x2="450" y2="197.5"/>
+<text class="tick" x="57" y="201.5" text-anchor="end">1941</text>
+<line class="grid" x1="65" y1="138.8" x2="450" y2="138.8"/>
+<text class="tick" x="57" y="142.8" text-anchor="end">2911</text>
+<line class="grid" x1="65" y1="80.0" x2="450" y2="80.0"/>
+<text class="tick" x="57" y="84.0" text-anchor="end">3881</text>
+<line class="axis" x1="65" y1="80" x2="65" y2="315"/>
+<line class="axis" x1="65" y1="315" x2="450" y2="315"/>
+<text class="label" x="17" y="197.5" transform="rotate(-90,17,197.5)" text-anchor="middle">Prover Time (ms)</text>
+<text class="tick" x="129.2" y="333" text-anchor="middle">Redact(r=0)</text>
+<rect x="76.0" y="177.8" width="19.3" height="137.2" fill="#9ca3af" rx="2"/>
+<text class="val" x="85.6" y="173.8" text-anchor="middle">2266</text>
+<rect x="97.3" y="261.2" width="19.3" height="53.8" fill="#f59e0b" rx="2"/>
+<text class="val" x="106.9" y="257.2" text-anchor="middle">888</text>
+<rect x="118.5" y="264.2" width="19.3" height="50.8" fill="#3b82f6" rx="2"/>
+<rect x="139.8" y="264.7" width="19.3" height="50.3" fill="#8b5cf6" rx="2"/>
+<rect x="161.1" y="264.7" width="19.3" height="50.3" fill="#10b981" rx="2"/>
+<text class="val" x="170.7" y="260.7" text-anchor="middle">830</text>
+<text class="tick" x="257.5" y="333" text-anchor="middle">BoxBlur(r=2)</text>
+<rect x="204.3" y="144.5" width="19.3" height="170.5" fill="#9ca3af" rx="2"/>
+<text class="val" x="214.0" y="140.5" text-anchor="middle">2816</text>
+<rect x="225.6" y="247.0" width="19.3" height="68.0" fill="#f59e0b" rx="2"/>
+<text class="val" x="235.2" y="243.0" text-anchor="middle">1123</text>
+<rect x="246.9" y="253.4" width="19.3" height="61.6" fill="#3b82f6" rx="2"/>
+<rect x="268.1" y="255.4" width="19.3" height="59.6" fill="#8b5cf6" rx="2"/>
+<rect x="289.4" y="254.9" width="19.3" height="60.1" fill="#10b981" rx="2"/>
+<text class="val" x="299.0" y="250.9" text-anchor="middle">993</text>
+<text class="tick" x="385.8" y="333" text-anchor="middle">Mosaic(s=8)</text>
+<rect x="332.7" y="110.7" width="19.3" height="204.3" fill="#9ca3af" rx="2"/>
+<text class="val" x="342.3" y="106.7" text-anchor="middle">3375</text>
+<rect x="353.9" y="245.0" width="19.3" height="70.0" fill="#f59e0b" rx="2"/>
+<text class="val" x="363.6" y="241.0" text-anchor="middle">1157</text>
+<rect x="375.2" y="250.6" width="19.3" height="64.4" fill="#3b82f6" rx="2"/>
+<rect x="396.5" y="249.0" width="19.3" height="66.0" fill="#8b5cf6" rx="2"/>
+<rect x="417.7" y="248.8" width="19.3" height="66.2" fill="#10b981" rx="2"/>
+<text class="val" x="427.4" y="244.8" text-anchor="middle">1093</text>
+<line class="grid" x1="520" y1="315.0" x2="880" y2="315.0"/>
+<text class="tick" x="512" y="319.0" text-anchor="end">0</text>
+<line class="grid" x1="520" y1="256.2" x2="880" y2="256.2"/>
+<text class="tick" x="512" y="260.2" text-anchor="end">214</text>
+<line class="grid" x1="520" y1="197.5" x2="880" y2="197.5"/>
+<text class="tick" x="512" y="201.5" text-anchor="end">429</text>
+<line class="grid" x1="520" y1="138.8" x2="880" y2="138.8"/>
+<text class="tick" x="512" y="142.8" text-anchor="end">643</text>
+<line class="grid" x1="520" y1="80.0" x2="880" y2="80.0"/>
+<text class="tick" x="512" y="84.0" text-anchor="end">857</text>
+<line class="axis" x1="520" y1="80" x2="520" y2="315"/>
+<line class="axis" x1="520" y1="315" x2="880" y2="315"/>
+<text class="label" x="472" y="197.5" transform="rotate(-90,472,197.5)" text-anchor="middle">Proof Size (KB)</text>
+<text class="tick" x="610.0" y="333" text-anchor="middle">1024x1024 (1.6% edit)</text>
+<rect x="552.0" y="276.3" width="54" height="38.7" fill="#10b981" rx="2"/>
+<text class="val" x="579.0" y="272.3" text-anchor="middle">141 KB</text>
+<text class="val" x="579.0" y="290.3" text-anchor="middle" style="fill:#fff;font-size:9px;">ver 5.2ms</text>
+<rect x="614.0" y="262.2" width="54" height="52.8" fill="#2563eb" rx="2"/>
+<text class="val" x="641.0" y="258.2" text-anchor="middle">193 KB</text>
+<text class="val" x="641.0" y="276.2" text-anchor="middle" style="fill:#fff;font-size:9px;">ver 21.7ms</text>
+<text class="tick" x="790.0" y="333" text-anchor="middle">1024x1024 (6.3% edit)</text>
+<rect x="732.0" y="276.4" width="54" height="38.6" fill="#10b981" rx="2"/>
+<text class="val" x="759.0" y="272.4" text-anchor="middle">141 KB</text>
+<text class="val" x="759.0" y="290.4" text-anchor="middle" style="fill:#fff;font-size:9px;">ver 5.0ms</text>
+<rect x="794.0" y="115.8" width="54" height="199.2" fill="#2563eb" rx="2"/>
+<text class="val" x="821.0" y="111.8" text-anchor="middle">727 KB</text>
+<text class="val" x="821.0" y="129.8" text-anchor="middle" style="fill:#fff;font-size:9px;">ver 27.5ms</text>
+<rect x="60" y="355" width="11" height="11" fill="#9ca3af" rx="2"/>
+<text class="legend" x="75" y="365">A0: FullImg</text>
+<rect x="190" y="355" width="11" height="11" fill="#f59e0b" rx="2"/>
+<text class="legend" x="205" y="365">A1: Reuse+2to1</text>
+<rect x="320" y="355" width="11" height="11" fill="#3b82f6" rx="2"/>
+<text class="legend" x="335" y="365">A2: +Quad4to1</text>
+<rect x="450" y="355" width="11" height="11" fill="#8b5cf6" rx="2"/>
+<text class="legend" x="465" y="365">A3: +BHND+LogUp</text>
+<rect x="580" y="355" width="11" height="11" fill="#10b981" rx="2"/>
+<text class="legend" x="595" y="365">A4: HierFold-PQ</text>
+<rect x="710" y="355" width="11" height="11" fill="#2563eb" rx="2"/>
+<text class="legend" x="725" y="365">STARK PQ-128 G4</text>
+</svg>

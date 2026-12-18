@@ -27,6 +27,10 @@ use pq_veil_core::protocol::{
     RegionPolicy, VerificationVerdict,
 };
 use pq_veil_core::tree::ContentTree;
+use pq_veil_zk::hierfold::folding::{
+    prove_hierfold, verify_hierfold, HierFoldConfig, HierFoldProof,
+};
+use pq_veil_zk::rp_hash::RpContentTree;
 use serde_json::json;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeDir;
@@ -526,6 +530,7 @@ async fn api_sign_auth(
         rules_input: req.rules,
         steps: Vec::new(),
         step_summaries: Vec::new(),
+        zkp_proofs: Vec::new(),
         sign_elapsed_ms: elapsed_ms,
     };
 
@@ -604,11 +609,55 @@ async fn api_create_offline_bundle(
         editor_cert,
         &editor_sk,
         &current_image,
-        requested_region,
-        req.op,
+        requested_region.clone(),
+        req.op.clone(),
     ) {
         Ok(b) => b,
         Err(e) => return api_err(StatusCode::BAD_REQUEST, error_code_of(&e), e.to_string()),
+    };
+
+    // Phase 2: Generate real 128-bit Post-Quantum HierFold-PQ Zero-Knowledge Proof if enabled.
+    let (proof_payload, zkp_prove_ms, zkp_proof_kb) = if req.enable_hierfold_zkp {
+        match prove_hierfold(
+            &current_image,
+            &outcome.edited_image,
+            auth_cert.img_id,
+            &requested_region,
+            &req.op,
+            HierFoldConfig::a4_full_hierfold_pq(),
+        ) {
+            Ok((zk_proof, tel)) => {
+                let pub_hash = zk_proof.public_inputs_hash_hex();
+                let proof_json = match serde_json::to_vec(&zk_proof) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        return api_err(
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "ZK_SERIALIZE_ERROR",
+                            e.to_string(),
+                        )
+                    }
+                };
+                (
+                    ProofPayload::Phase2ZkProof {
+                        zk_backend: "hierfold-pq-128".to_string(),
+                        proof_bytes_b64: B64.encode(&proof_json),
+                        public_inputs_hash: pub_hash,
+                    },
+                    Some(tel.total_prove_ms),
+                    Some(tel.proof_bytes as f64 / 1024.0),
+                )
+            }
+            Err(e) => {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "ZK_PROVE_FAILED",
+                    format!("HierFold-PQ 零知识证明生成失败: {e}"),
+                )
+            }
+        }
+    } else {
+        (ProofPayload::Phase1DeterministicReference, None, None)
     };
 
     let preview_png_b64 = match rgb_to_png_b64(&outcome.edited_image) {
@@ -623,12 +672,14 @@ async fn api_create_offline_bundle(
             schema_version: SCHEMA_VERSION.into(),
             img_id_hex: req.img_id_hex,
             bundle,
-            proof_payload: ProofPayload::Phase1DeterministicReference,
+            proof_payload,
         },
         preview_png_b64,
         write_leaves_count: outcome.write_leaves.len(),
         neighborhood_leaves_count: outcome.read_only_neighborhood_leaves.len(),
         elapsed_ms,
+        zkp_prove_ms,
+        zkp_proof_kb,
     })
     .into_response()
 }
@@ -656,19 +707,6 @@ async fn api_sanitizer_submit(
         }
     };
 
-    let proof_mode = match &req.versioned_bundle.proof_payload {
-        ProofPayload::Phase1DeterministicReference => "phase1_deterministic_reference".to_string(),
-        ProofPayload::Phase2ZkProof { zk_backend, .. } => {
-            return api_err(
-                StatusCode::NOT_IMPLEMENTED,
-                "PHASE2_ZKP_RESERVED",
-                format!(
-                    "ZKP 后端 '{zk_backend}' 验证接口已预留（Fail-Closed），将在研究内容二接入后启用"
-                ),
-            );
-        }
-    };
-
     let receipt_id = format!("rec-{}-{}", unix_now(), state.next_seq());
     let mut guard = state.images.write().unwrap();
     let rec = match guard.get_mut(&req.versioned_bundle.img_id_hex) {
@@ -679,6 +717,116 @@ async fn api_sanitizer_submit(
                 "IMAGE_NOT_FOUND",
                 format!("未找到图像 {}", req.versioned_bundle.img_id_hex),
             )
+        }
+    };
+
+    let new_img = match RgbImage::new(
+        req.versioned_bundle.bundle.edited_width,
+        req.versioned_bundle.bundle.edited_height,
+        req.versioned_bundle.bundle.edited_rgb_data.clone(),
+    ) {
+        Ok(img) => img,
+        Err(e) => return api_err(StatusCode::BAD_REQUEST, error_code_of(&e), e.to_string()),
+    };
+
+    // Phase 2: Verify HierFold-PQ zero-knowledge proof if submitted (real verification, no HTTP 501 stub!).
+    let (proof_mode, verified_zkp) = match &req.versioned_bundle.proof_payload {
+        ProofPayload::Phase1DeterministicReference => {
+            ("phase1_deterministic_reference".to_string(), None)
+        }
+        ProofPayload::Phase2ZkProof {
+            zk_backend,
+            proof_bytes_b64,
+            public_inputs_hash,
+        } => {
+            if zk_backend != "hierfold-pq-128" {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "UNSUPPORTED_ZK_BACKEND",
+                    format!("不支持的 ZKP 后端 '{zk_backend}'，仅接受 'hierfold-pq-128'"),
+                );
+            }
+            if proof_bytes_b64.len() > 8 * 1024 * 1024 {
+                return api_err(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "ZK_PROOF_TOO_LARGE",
+                    "HierFold-PQ 证明负载超过 8 MB 安全上限",
+                );
+            }
+            let raw = match B64.decode(proof_bytes_b64) {
+                Ok(b) => b,
+                Err(e) => {
+                    return api_err(
+                        StatusCode::BAD_REQUEST,
+                        "ZK_DECODE_ERROR",
+                        format!("ZKP Base64 解码失败: {e}"),
+                    )
+                }
+            };
+            let zk_proof: HierFoldProof = match serde_json::from_slice(&raw) {
+                Ok(p) => p,
+                Err(e) => {
+                    return api_err(
+                        StatusCode::BAD_REQUEST,
+                        "ZK_DESERIALIZE_ERROR",
+                        format!("HierFold-PQ 证明反序列化失败: {e}"),
+                    )
+                }
+            };
+            if zk_proof.public_inputs_hash_hex() != *public_inputs_hash {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "ZK_PUBLIC_INPUTS_MISMATCH",
+                    "HierFold-PQ 公开输入哈希与提交负载不匹配（防替换拦截）",
+                );
+            }
+            if zk_proof.public_inputs.img_id != rec.auth_cert.img_id
+                || zk_proof.public_inputs.layout != rec.auth_cert.layout
+                || zk_proof.public_inputs.region != req.versioned_bundle.bundle.request.requested_region
+                || zk_proof.public_inputs.op != req.versioned_bundle.bundle.request.op
+            {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "ZK_CONTEXT_MISMATCH",
+                    "HierFold-PQ 证明绑定图像 ID、布局、编辑区域或算子与编辑请求不一致",
+                );
+            }
+            let old_padded = match rec.current_image.pad_to_layout(&rec.auth_cert.layout) {
+                Ok(p) => p,
+                Err(e) => return api_err(StatusCode::BAD_REQUEST, error_code_of(&e), e.to_string()),
+            };
+            let new_padded = match new_img.pad_to_layout(&rec.auth_cert.layout) {
+                Ok(p) => p,
+                Err(e) => return api_err(StatusCode::BAD_REQUEST, error_code_of(&e), e.to_string()),
+            };
+            let r_old_rp = match RpContentTree::build(rec.auth_cert.img_id, &old_padded) {
+                Ok(t) => t.root(),
+                Err(e) => {
+                    return api_err(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "RP_TREE_ERROR",
+                        e.to_string(),
+                    )
+                }
+            };
+            let r_new_rp = match RpContentTree::build(rec.auth_cert.img_id, &new_padded) {
+                Ok(t) => t.root(),
+                Err(e) => {
+                    return api_err(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "RP_TREE_ERROR",
+                        e.to_string(),
+                    )
+                }
+            };
+            if let Err(e) = verify_hierfold(&zk_proof, r_old_rp, r_new_rp) {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "ZK_PROOF_INVALID",
+                    format!("HierFold-PQ 128-bit 零知识验证失败: {e}"),
+                );
+            }
+            ("phase2_hierfold_pq_128".to_string(), Some(zk_proof))
         }
     };
 
@@ -694,15 +842,6 @@ async fn api_sanitizer_submit(
         &req.versioned_bundle.bundle,
     ) {
         Ok(res) => res,
-        Err(e) => return api_err(StatusCode::BAD_REQUEST, error_code_of(&e), e.to_string()),
-    };
-
-    let new_img = match RgbImage::new(
-        req.versioned_bundle.bundle.edited_width,
-        req.versioned_bundle.bundle.edited_height,
-        req.versioned_bundle.bundle.edited_rgb_data.clone(),
-    ) {
-        Ok(img) => img,
         Err(e) => return api_err(StatusCode::BAD_REQUEST, error_code_of(&e), e.to_string()),
     };
 
@@ -739,6 +878,7 @@ async fn api_sanitizer_submit(
         request: req.versioned_bundle.bundle.request,
         receipt: receipt.clone(),
     });
+    rec.zkp_proofs.push(verified_zkp);
 
     let current_png_b64 = match rgb_to_png_b64(&new_img) {
         Ok(s) => s,
@@ -788,6 +928,7 @@ async fn api_verifier_verify(
     let mut test_image = rec.current_image.clone();
     let mut test_rand = rec.current_randomness.clone();
     let mut test_steps = rec.steps.clone();
+    let mut test_zkps = rec.zkp_proofs.clone();
     let union = rec
         .auth_cert
         .policy
@@ -890,6 +1031,24 @@ async fn api_verifier_verify(
                 );
             }
             test_steps.clear();
+            test_zkps.clear();
+        }
+        FaultInjection::TamperZkProof => {
+            let mut tampered = false;
+            for opt in test_zkps.iter_mut().rev() {
+                if let Some(p) = opt {
+                    p.c_final.elems[0].coeffs[0] ^= 1;
+                    tampered = true;
+                    break;
+                }
+            }
+            if !tampered {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "NO_ZKP_YET",
+                    "当前尚无 HierFold-PQ 零知识证明步骤，请先启用 ZKP 执行 1 次编辑再注入反例",
+                );
+            }
         }
     }
 
@@ -907,37 +1066,85 @@ async fn api_verifier_verify(
         &test_rand,
         &test_steps,
     );
+
+    // Phase 2: Original-image-free HierFold-PQ ZKP verification for every ZKP-backed edit step.
+    let mut zkp_verified_steps = 0usize;
+    let mut zkp_error: Option<String> = None;
+    if result.is_ok() {
+        for (idx, opt_p) in test_zkps.iter().enumerate() {
+            if let Some(zkp) = opt_p {
+                if let Err(e) = verify_hierfold(
+                    zkp,
+                    zkp.public_inputs.r_old,
+                    zkp.public_inputs.r_new,
+                ) {
+                    zkp_error = Some(format!(
+                        "步骤 #{} HierFold-PQ 零知识验证失败（拦截篡改）: {e}",
+                        idx + 1
+                    ));
+                    break;
+                }
+                zkp_verified_steps += 1;
+            }
+        }
+    }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
-    let (verdict, ok, detail, error_code, edit_count) = match result {
-        Ok(VerificationVerdict::VerifiedOriginal { .. }) => (
-            "VerifiedOriginal".to_string(),
-            true,
-            "内容一致：来源签名有效，稳定授权根与原始内容根 R_orig 严格匹配。".to_string(),
-            None,
-            0,
-        ),
-        Ok(VerificationVerdict::VerifiedEdited { edit_count, .. }) => (
-            "VerifiedEdited".to_string(),
-            true,
-            format!("已认证编辑：来源、{edit_count} 次编辑链、四字段事务绑定与稳定授权根 R_auth 全部验证通过。"),
-            None,
-            edit_count,
-        ),
-        Ok(VerificationVerdict::IncompleteOrInvalid { reason }) => (
+    let (verdict, ok, detail, error_code, edit_count, zkp_detail) = if let Some(zerr) = zkp_error {
+        (
             "IncompleteOrInvalid".to_string(),
             false,
-            reason,
-            Some("INCOMPLETE_OR_INVALID".to_string()),
+            zerr.clone(),
+            Some("ZK_PROOF_INVALID".to_string()),
             test_steps.len(),
-        ),
-        Err(e) => (
-            "IncompleteOrInvalid".to_string(),
-            false,
-            e.to_string(),
-            Some(error_code_of(&e).to_string()),
-            test_steps.len(),
-        ),
+            Some(zerr),
+        )
+    } else {
+        match result {
+            Ok(VerificationVerdict::VerifiedOriginal { .. }) => (
+                "VerifiedOriginal".to_string(),
+                true,
+                "内容一致：来源签名有效，稳定授权根与原始内容根 R_orig 严格匹配。".to_string(),
+                None,
+                0,
+                None,
+            ),
+            Ok(VerificationVerdict::VerifiedEdited { edit_count, .. }) => {
+                let zmsg = if zkp_verified_steps > 0 {
+                    Some(format!(
+                        "无原图 HierFold-PQ 128-bit 零知识验证通过（{zkp_verified_steps}/{edit_count} 步：C1 原图根绑定 + C2 新图根绑定 + C3 算子/LogUp 约束全部成立）。"
+                    ))
+                } else {
+                    None
+                };
+                (
+                    "VerifiedEdited".to_string(),
+                    true,
+                    format!(
+                        "已认证编辑：来源、{edit_count} 次编辑链、稳定授权根 R_auth 与 {zkp_verified_steps} 份 HierFold-PQ 零知识证明全部通过。"
+                    ),
+                    None,
+                    edit_count,
+                    zmsg,
+                )
+            }
+            Ok(VerificationVerdict::IncompleteOrInvalid { reason }) => (
+                "IncompleteOrInvalid".to_string(),
+                false,
+                reason,
+                Some("INCOMPLETE_OR_INVALID".to_string()),
+                test_steps.len(),
+                None,
+            ),
+            Err(e) => (
+                "IncompleteOrInvalid".to_string(),
+                false,
+                e.to_string(),
+                Some(error_code_of(&e).to_string()),
+                test_steps.len(),
+                None,
+            ),
+        }
     };
 
     Json(VerifyResponse {
@@ -952,6 +1159,8 @@ async fn api_verifier_verify(
         r_auth_expected_hex: digest_to_hex(&rec.auth_cert.r_auth),
         r_current_hex,
         edit_count,
+        zkp_verified_steps,
+        zkp_detail,
         elapsed_ms,
     })
     .into_response()

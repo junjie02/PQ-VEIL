@@ -1,0 +1,4 @@
+method,latency_us,speedup_vs_schoolbook
+Schoolbook_ON2,142.971,1.00
+Negacyclic_NTT,11.906,12.01
+SparseChallenge_tau16,1.593,89.77

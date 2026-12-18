@@ -110,6 +110,10 @@ fn default_lch_profile() -> String {
     "fast_test".into()
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateOfflineBundleRequest {
     pub img_id_hex: String,
@@ -118,6 +122,9 @@ pub struct CreateOfflineBundleRequest {
     pub op: EditOp,
     #[serde(default)]
     pub req_id: Option<String>,
+    /// Enable Phase 2 HierFold-PQ 128-bit post-quantum zero-knowledge proof generation (default: true).
+    #[serde(default = "default_true")]
+    pub enable_hierfold_zkp: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,6 +135,8 @@ pub struct CreateOfflineBundleResponse {
     pub write_leaves_count: usize,
     pub neighborhood_leaves_count: usize,
     pub elapsed_ms: f64,
+    pub zkp_prove_ms: Option<f64>,
+    pub zkp_proof_kb: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -161,6 +170,7 @@ pub enum FaultInjection {
     SwapLeafRandomness,
     SkipIntermediateStep,
     DropEditChain,
+    TamperZkProof,
 }
 
 impl Default for FaultInjection {
@@ -191,6 +201,8 @@ pub struct VerifyResponse {
     pub r_auth_expected_hex: String,
     pub r_current_hex: String,
     pub edit_count: usize,
+    pub zkp_verified_steps: usize,
+    pub zkp_detail: Option<String>,
     pub elapsed_ms: f64,
 }
 
@@ -264,5 +276,7 @@ pub struct StoredImageRecord {
     pub rules_input: Vec<EditorRuleInputDto>,
     pub steps: Vec<EditStep>,
     pub step_summaries: Vec<StepSummaryDto>,
+    /// Verified Phase 2 HierFold-PQ proofs aligned 1-to-1 with `steps`.
+    pub zkp_proofs: Vec<Option<pq_veil_zk::hierfold::folding::HierFoldProof>>,
     pub sign_elapsed_ms: f64,
 }

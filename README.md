@@ -3,7 +3,7 @@
 **P**ost-**Q**uantum **V**erifiable **E**diting for **I**mage **L**ocal-regions  
 面向图像局部编辑的后量子区域授权与可验证编辑系统原型与实验框架。
 
-> **当前进度**：阶段一（研究内容一：后量子区域授权、Web 原型 v1、严格 ≥ 128-bit 定量对照实验与论文报告）已全部完成；准备进入阶段二（研究内容二：ZKP 编辑合法性证明）。
+> **当前进度**：阶段一（后量子区域授权）已封板 `v1.0-phase1`；阶段二（**HierFold-PQ** 端到端 128-bit 后量子格基折叠与同环零知识 Decider + 5 组受控消融与跨范式实验）已完成核心引擎、全部实验与论文级报告，准备接入 Web 平台（M2.6）。
 
 ---
 
@@ -11,6 +11,8 @@
 
 | 文档 / 成果 | 路径 | 说明 |
 | :--- | :--- | :--- |
+| **阶段二论文式技术与实验报告** | [docs/PHASE2_TECHNICAL_REPORT.md](docs/PHASE2_TECHNICAL_REPORT.md) | **HierFold-PQ** 4 项数学创新、两轮实测优化记录、5 组 128-bit 消融与跨范式对比（含 4 张内嵌 SVG 图） |
+| **阶段二协议与电路规范** | [docs/SPEC_PHASE2.md](docs/SPEC_PHASE2.md) | Goldilocks/`Rp64_256` 树哈希、DFS 状态机、三大整数算子约束与 CE-1..CE-7 安全反例矩阵 |
 | **阶段一论文式技术与实验报告** | [docs/PHASE1_TECHNICAL_REPORT.md](docs/PHASE1_TECHNICAL_REPORT.md) | 完整论文体例：方案数学设计、同类工作对比、理论安全与复杂度分析、5 组严格 128-bit 实验结果与内嵌图表 |
 | **阶段一协议与数据结构规范** | [docs/SPEC_PHASE1.md](docs/SPEC_PHASE1.md) | 四方角色、四叉树路径与边界掩码、双根计算公式、四字段事务绑定与 8 类安全反例定义 |
 | **开发日志与架构决策 (ADR)** | [docs/DEVLOG.md](docs/DEVLOG.md) | 跨设备 / 跨会话同步进度的入口日志与关键架构决策记录 |

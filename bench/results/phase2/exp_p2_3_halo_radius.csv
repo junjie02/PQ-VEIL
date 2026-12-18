@@ -1,0 +1,13 @@
+op,radius,mode,prove_ms,verify_ms,proof_kb,dim_low,read_only_leaves,decomposed_polys
+Redact(r=0),0,NoLogUp_DupHalo,60.468,1.125,81.12,6,0,0
+Redact(r=0),0,WithLogUp_Halo,60.284,1.130,81.15,6,0,0
+BoxBlur(r=1),1,NoLogUp_DupHalo,74.018,1.774,101.18,10,20,0
+BoxBlur(r=1),1,WithLogUp_Halo,73.681,1.733,101.18,9,20,0
+BoxBlur(r=2),2,NoLogUp_DupHalo,81.425,1.886,101.21,11,20,0
+BoxBlur(r=2),2,WithLogUp_Halo,82.431,1.645,101.18,9,20,0
+BoxBlur(r=4),4,NoLogUp_DupHalo,86.430,2.243,101.21,13,20,0
+BoxBlur(r=4),4,WithLogUp_Halo,90.795,1.753,101.18,9,20,0
+Mosaic(s=4),3,NoLogUp_DupHalo,67.226,1.923,101.12,12,0,0
+Mosaic(s=4),3,WithLogUp_Halo,66.977,1.636,101.12,9,0,0
+Mosaic(s=8),7,NoLogUp_DupHalo,76.598,2.803,121.12,17,0,0
+Mosaic(s=8),7,WithLogUp_Halo,74.560,1.574,101.12,9,0,0

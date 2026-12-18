@@ -1,0 +1,11 @@
+shape,scheme,prove_ms,verify_ms,proof_kb,internal_merges,tree_rows_or_steps,max_chunk_rows
+Contiguous_4x4,G1_FullImage,55.631,1.052,91.89,85,512,2048
+Contiguous_4x4,G2_IndependentMerkle,62.793,1.111,101.18,144,1024,2048
+Contiguous_4x4,G3_JointTree_Unchunked,37.667,0.963,80.52,30,128,2048
+Contiguous_4x4,G4_PQVEIL_Chunked,43.827,1.453,140.81,30,192,1024
+Contiguous_4x4,HierFoldPQ_A4,30.610,0.704,61.18,30,30,4
+Scattered_16x1,G1_FullImage,58.427,1.166,92.79,85,512,2048
+Scattered_16x1,G2_IndependentMerkle,91.303,1.248,118.14,576,4096,4096
+Scattered_16x1,G3_JointTree_Unchunked,48.264,1.072,92.54,85,512,2048
+Scattered_16x1,G4_PQVEIL_Chunked,76.320,2.139,233.39,85,672,1024
+Scattered_16x1,HierFoldPQ_A4,50.821,0.704,60.99,85,85,4
